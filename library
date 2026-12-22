@@ -122,6 +122,26 @@ local function escapeRich(s)
     return s
 end
 
+local function fpsColor(fps)
+    if fps <= 30 then
+        return Color3.fromRGB(200, 70, 70)
+    elseif fps <= 80 then
+        return Color3.fromRGB(220, 150, 60)
+    else
+        return Color3.fromRGB(90, 160, 90)
+    end
+end
+
+local function pingColor(ping)
+    if ping <= 45 then
+        return Color3.fromRGB(90, 160, 90)
+    elseif ping <= 100 then
+        return Color3.fromRGB(220, 150, 60)
+    else
+        return Color3.fromRGB(200, 70, 70)
+    end
+end
+
 function Library.new(config)
     config = config or {}
     local self = setmetatable({}, Library)
@@ -147,6 +167,7 @@ function Library.new(config)
     self.SidebarWidth = config.SidebarWidth or 170
     self.MinimizedSize = config.MinimizedSize or UDim2.new(0, 240, 0, 44)
     self.NotificationWidth = config.NotificationWidth or 240
+    self.PlayerCardHeight = config.PlayerCardHeight or 60
 
     self._connections = {}
     self._tweens = {}
@@ -361,7 +382,7 @@ function Library:_build()
 
     self.TabList = make("ScrollingFrame", {
         Name = "TabList",
-        Size = UDim2.new(1, 0, 1, 0),
+        Size = UDim2.new(1, 0, 1, -self.PlayerCardHeight),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -387,6 +408,8 @@ function Library:_build()
         Parent = self.TabList,
     })
 
+    self:_buildPlayerCard()
+
     self.Content = make("Frame", {
         Name = "Content",
         Size = UDim2.new(1, -self.SidebarWidth, 1, -(self.TopBarHeight + 1)),
@@ -409,25 +432,12 @@ function Library:_build()
         Parent = self.Main,
     })
 
-    self.MinimizedName = make("TextLabel", {
-        Size = UDim2.new(0, 70, 1, 0),
-        Position = UDim2.new(0, 12, 0, 0),
-        BackgroundTransparency = 1,
-        Text = self.Title,
-        TextColor3 = Color3.fromRGB(230, 230, 230),
-        Font = Enum.Font.GothamMedium,
-        TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 6,
-        Parent = self.MinimizedBar,
-    })
-
     self.FpsLabel = make("TextLabel", {
-        Size = UDim2.new(0, 45, 1, 0),
-        Position = UDim2.new(0, 85, 0, 0),
+        Size = UDim2.new(0, 60, 1, 0),
+        Position = UDim2.new(0, 14, 0, 0),
         BackgroundTransparency = 1,
         Text = "0 FPS",
-        TextColor3 = Color3.fromRGB(160, 160, 160),
+        TextColor3 = fpsColor(0),
         Font = Enum.Font.Gotham,
         TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -436,11 +446,11 @@ function Library:_build()
     })
 
     self.PingLabel = make("TextLabel", {
-        Size = UDim2.new(0, 45, 1, 0),
-        Position = UDim2.new(0, 130, 0, 0),
+        Size = UDim2.new(0, 60, 1, 0),
+        Position = UDim2.new(0, 80, 0, 0),
         BackgroundTransparency = 1,
         Text = "0 ms",
-        TextColor3 = Color3.fromRGB(160, 160, 160),
+        TextColor3 = pingColor(0),
         Font = Enum.Font.Gotham,
         TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -475,6 +485,86 @@ function Library:_build()
     end))
 
     self:_buildNotifications()
+end
+
+function Library:_buildPlayerCard()
+    local player = Players.LocalPlayer
+
+    self.PlayerCard = make("Frame", {
+        Name = "PlayerCard",
+        Size = UDim2.new(1, 0, 0, self.PlayerCardHeight),
+        Position = UDim2.new(0, 0, 1, -self.PlayerCardHeight),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+        Parent = self.Sidebar,
+    })
+
+    make("Frame", {
+        Name = "PlayerCardDivider",
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 0, 0),
+        BackgroundColor3 = self.DividerColor,
+        BorderSizePixel = 0,
+        ZIndex = 5,
+        Parent = self.PlayerCard,
+    })
+
+    local avatarImage = ""
+    local displayName = ""
+    local username = ""
+
+    if player then
+        avatarImage = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=150&h=150"
+        displayName = player.DisplayName
+        username = "@" .. player.Name
+    end
+
+    self.Avatar = make("ImageLabel", {
+        Name = "Avatar",
+        Size = UDim2.new(0, 40, 0, 40),
+        Position = UDim2.new(0, 8, 0, 12),
+        BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+        BorderSizePixel = 0,
+        Image = avatarImage,
+        ZIndex = 5,
+        Parent = self.PlayerCard,
+    })
+
+    make("UICorner", {
+        CornerRadius = UDim.new(1, 0),
+        Parent = self.Avatar,
+    })
+
+    self.DisplayName = make("TextLabel", {
+        Name = "DisplayName",
+        Size = UDim2.new(1, -64, 0, 18),
+        Position = UDim2.new(0, 56, 0, 12),
+        BackgroundTransparency = 1,
+        Text = displayName,
+        TextColor3 = Color3.fromRGB(230, 230, 230),
+        Font = Enum.Font.GothamMedium,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 5,
+        Parent = self.PlayerCard,
+    })
+
+    self.Username = make("TextLabel", {
+        Name = "Username",
+        Size = UDim2.new(1, -64, 0, 16),
+        Position = UDim2.new(0, 56, 0, 32),
+        BackgroundTransparency = 1,
+        Text = username,
+        TextColor3 = Color3.fromRGB(150, 150, 150),
+        Font = Enum.Font.Gotham,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 5,
+        Parent = self.PlayerCard,
+    })
 end
 
 function Library:_buildNotifications()
@@ -560,11 +650,11 @@ function Library:Notify(cfg)
     local desc = cfg.Description or ""
     local duration = cfg.Duration or 3
     local hasDesc = desc ~= ""
-    local cardHeight = hasDesc and 44 or 28
     local fam = FONT_FAMILIES[self._currentFontFamily] or FONT_FAMILIES["Gotham"]
 
     local card = make("Frame", {
-        Size = UDim2.new(1, 0, 0, cardHeight),
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundColor3 = self.BackgroundColor,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
@@ -585,17 +675,33 @@ function Library:Notify(cfg)
         Parent = card,
     })
 
+    make("UIListLayout", {
+        FillDirection = Enum.FillDirection.Vertical,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 2),
+        Parent = card,
+    })
+
+    make("UIPadding", {
+        PaddingTop = UDim.new(0, 6),
+        PaddingBottom = UDim.new(0, 6),
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 8),
+        Parent = card,
+    })
+
     local titleLabel = make("TextLabel", {
-        Size = UDim2.new(1, -16, 0, 14),
-        Position = UDim2.new(0, 8, 0, hasDesc and 4 or 7),
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundTransparency = 1,
         Text = title,
         TextColor3 = Color3.fromRGB(230, 230, 230),
         Font = fam.Bold,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd,
+        TextWrapped = true,
         TextTransparency = 1,
+        LayoutOrder = 1,
         ZIndex = 2,
         Parent = card,
     })
@@ -604,18 +710,17 @@ function Library:Notify(cfg)
     local descLabel = nil
     if hasDesc then
         descLabel = make("TextLabel", {
-            Size = UDim2.new(1, -16, 0, 20),
-            Position = UDim2.new(0, 8, 0, 18),
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
             Text = desc,
             TextColor3 = Color3.fromRGB(170, 170, 170),
             Font = fam.Regular,
             TextSize = 9,
             TextXAlignment = Enum.TextXAlignment.Left,
-            TextYAlignment = Enum.TextYAlignment.Top,
             TextWrapped = true,
-            TextTruncate = Enum.TextTruncate.AtEnd,
             TextTransparency = 1,
+            LayoutOrder = 2,
             ZIndex = 2,
             Parent = card,
         })
@@ -696,6 +801,7 @@ function Library:_startStatsUpdater()
             lastTime = now
             if self.FpsLabel then
                 self.FpsLabel.Text = self._fps .. " FPS"
+                self.FpsLabel.TextColor3 = fpsColor(self._fps)
             end
         end
     end))
@@ -709,6 +815,7 @@ function Library:_startStatsUpdater()
                 self._ping = math.floor(ping)
                 if self.PingLabel then
                     self.PingLabel.Text = self._ping .. " ms"
+                    self.PingLabel.TextColor3 = pingColor(self._ping)
                 end
             end
             task.wait(1)
