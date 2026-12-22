@@ -5,6 +5,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
 
 local function safeParent()
     local ok, result = pcall(function()
@@ -31,6 +33,17 @@ local function makeStroke(parent, color, thickness)
     })
 end
 
+local function isGuiButton(inst)
+    local current = inst
+    while current do
+        if current:IsA("GuiButton") then
+            return true
+        end
+        current = current.Parent
+    end
+    return false
+end
+
 function Library.new(config)
     config = config or {}
     local self = setmetatable({}, Library)
@@ -38,6 +51,7 @@ function Library.new(config)
     self.Title = config.Title or "Kingdom"
     self.ShowVersion = config.Version ~= false
     self.Version = type(config.Version) == "string" and config.Version or "v1.0"
+    self.VersionColor = config.VersionColor or Color3.fromRGB(255, 255, 255)
     self.Size = config.Size or UDim2.new(0, 620, 0, 380)
     self.Position = config.Position or UDim2.new(0.5, -310, 0.5, -190)
     self.BackgroundColor = config.BackgroundColor or Color3.fromRGB(37, 37, 37)
@@ -47,6 +61,8 @@ function Library.new(config)
     self.CornerRadius = config.CornerRadius or UDim.new(0, 6)
     self.Draggable = config.Draggable ~= false
     self.TopBarHeight = config.TopBarHeight or 44
+    self.SidebarWidth = config.SidebarWidth or 150
+    self.MinimizedSize = config.MinimizedSize or UDim2.new(0, 300, 0, 44)
 
     self._connections = {}
     self._tweens = {}
@@ -54,11 +70,18 @@ function Library.new(config)
     self._cleanupCallbacks = {}
     self._tabs = {}
     self._activeTab = nil
+    self._minimized = false
+    self._sizeTween = nil
+    self._fps = 0
+    self._ping = 0
 
     self:_build()
     if self.Draggable then
-        self:_makeDraggable()
+        self:_attachDrag(self.TitleBar)
+        self:_attachDrag(self.MinimizedBar)
     end
+    self:_startStatsUpdater()
+    self:_animateIn()
 
     return self
 end
@@ -128,7 +151,7 @@ function Library:_build()
             Name = "VersionBadge",
             Size = UDim2.new(0, 0, 0, 16),
             Position = UDim2.new(0, 0, 0.5, -8),
-            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BackgroundColor3 = self.VersionColor,
             BorderSizePixel = 0,
             AutomaticSize = Enum.AutomaticSize.X,
             ZIndex = 3,
@@ -160,9 +183,37 @@ function Library:_build()
         })
 
         self:_track(self.TitleLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-            self.Badge.Position = UDim2.new(0, 12 + self.TitleLabel.AbsoluteSize.X + 8, 0.5, -8)
+            if self.Badge then
+                self.Badge.Position = UDim2.new(0, 12 + self.TitleLabel.AbsoluteSize.X + 8, 0.5, -8)
+            end
         end))
     end
+
+    self.MinimizeButton = make("TextButton", {
+        Name = "Minimize",
+        Size = UDim2.new(0, 32, 0, 32),
+        Position = UDim2.new(1, -80, 0.5, -16),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "−",
+        TextColor3 = Color3.fromRGB(200, 200, 200),
+        Font = Enum.Font.GothamBold,
+        TextSize = 20,
+        AutoButtonColor = false,
+        Selectable = false,
+        ZIndex = 4,
+        Parent = self.TitleBar,
+    })
+
+    self:_track(self.MinimizeButton.MouseEnter:Connect(function()
+        self.MinimizeButton.TextColor3 = Color3.fromRGB(140, 140, 140)
+    end))
+    self:_track(self.MinimizeButton.MouseLeave:Connect(function()
+        self.MinimizeButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+    end))
+    self:_track(self.MinimizeButton.MouseButton1Click:Connect(function()
+        self:_minimize()
+    end))
 
     self.CloseButton = make("TextButton", {
         Name = "Close",
@@ -200,61 +251,154 @@ function Library:_build()
         Parent = self.Main,
     })
 
-    self.TabBar = make("Frame", {
-        Name = "TabBar",
-        Size = UDim2.new(0, 0, 0, 28),
-        Position = UDim2.new(0.5, 0, 0.5, 0),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        AutomaticSize = Enum.AutomaticSize.X,
-        ZIndex = 3,
-        Parent = self.TitleBar,
-    })
-
-    make("UIListLayout", {
-        FillDirection = Enum.FillDirection.Horizontal,
-        HorizontalAlignment = Enum.HorizontalAlignment.Center,
-        VerticalAlignment = Enum.VerticalAlignment.Center,
-        Padding = UDim.new(0, 6),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        Parent = self.TabBar,
-    })
-
-    self.Content = make("Frame", {
-        Name = "Content",
-        Size = UDim2.new(1, 0, 1, -(self.TopBarHeight + 1)),
+    self.Sidebar = make("Frame", {
+        Name = "Sidebar",
+        Size = UDim2.new(0, self.SidebarWidth, 1, -(self.TopBarHeight + 1)),
         Position = UDim2.new(0, 0, 0, self.TopBarHeight + 1),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ZIndex = 3,
         Parent = self.Main,
     })
+
+    make("Frame", {
+        Name = "SidebarDivider",
+        Size = UDim2.new(0, 1, 1, 0),
+        Position = UDim2.new(1, 0, 0, 0),
+        BackgroundColor3 = self.DividerColor,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+        Parent = self.Sidebar,
+    })
+
+    self.TabList = make("ScrollingFrame", {
+        Name = "TabList",
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Color3.fromRGB(70, 70, 70),
+        ZIndex = 3,
+        Parent = self.Sidebar,
+    })
+
+    make("UIListLayout", {
+        FillDirection = Enum.FillDirection.Vertical,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 4),
+        Parent = self.TabList,
+    })
+
+    make("UIPadding", {
+        PaddingTop = UDim.new(0, 8),
+        PaddingBottom = UDim.new(0, 8),
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 8),
+        Parent = self.TabList,
+    })
+
+    self.Content = make("Frame", {
+        Name = "Content",
+        Size = UDim2.new(1, -self.SidebarWidth, 1, -(self.TopBarHeight + 1)),
+        Position = UDim2.new(0, self.SidebarWidth, 0, self.TopBarHeight + 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+        Parent = self.Main,
+    })
+
+    self.MinimizedBar = make("Frame", {
+        Name = "MinimizedBar",
+        Size = UDim2.new(1, 0, 0, 44),
+        Position = UDim2.new(0, 0, 0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 5,
+        Parent = self.Main,
+    })
+
+    self.MinimizedName = make("TextLabel", {
+        Size = UDim2.new(0, 90, 1, 0),
+        Position = UDim2.new(0, 12, 0, 0),
+        BackgroundTransparency = 1,
+        Text = self.Title,
+        TextColor3 = Color3.fromRGB(230, 230, 230),
+        Font = Enum.Font.GothamMedium,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+        Parent = self.MinimizedBar,
+    })
+
+    self.FpsLabel = make("TextLabel", {
+        Size = UDim2.new(0, 55, 1, 0),
+        Position = UDim2.new(0, 110, 0, 0),
+        BackgroundTransparency = 1,
+        Text = "0 FPS",
+        TextColor3 = Color3.fromRGB(150, 150, 150),
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+        Parent = self.MinimizedBar,
+    })
+
+    self.PingLabel = make("TextLabel", {
+        Size = UDim2.new(0, 55, 1, 0),
+        Position = UDim2.new(0, 170, 0, 0),
+        BackgroundTransparency = 1,
+        Text = "0 ms",
+        TextColor3 = Color3.fromRGB(150, 150, 150),
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+        Parent = self.MinimizedBar,
+    })
+
+    self.ExpandButton = make("TextButton", {
+        Size = UDim2.new(0, 28, 0, 28),
+        Position = UDim2.new(1, -36, 0.5, -14),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "+",
+        TextColor3 = Color3.fromRGB(200, 200, 200),
+        Font = Enum.Font.GothamBold,
+        TextSize = 20,
+        AutoButtonColor = false,
+        Selectable = false,
+        ZIndex = 7,
+        Parent = self.MinimizedBar,
+    })
+
+    self:_track(self.ExpandButton.MouseEnter:Connect(function()
+        self.ExpandButton.TextColor3 = Color3.fromRGB(140, 140, 140)
+    end))
+    self:_track(self.ExpandButton.MouseLeave:Connect(function()
+        self.ExpandButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+    end))
+    self:_track(self.ExpandButton.MouseButton1Click:Connect(function()
+        self:_restore()
+    end))
 end
 
-function Library:_makeDraggable()
+function Library:_attachDrag(handle)
     local dragging = false
     local dragStart = nil
     local startPos = nil
-    local inputChangedConn = nil
 
-    self:_track(self.TitleBar.InputBegan:Connect(function(input)
+    self:_track(handle.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
             or input.UserInputType == Enum.UserInputType.Touch then
+            if input.Target and isGuiButton(input.Target) then
+                return
+            end
             dragging = true
             dragStart = input.Position
             startPos = self.Main.Position
-
-            inputChangedConn = input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                    if inputChangedConn then
-                        inputChangedConn:Disconnect()
-                        inputChangedConn = nil
-                    end
-                end
-            end)
-            table.insert(self._connections, inputChangedConn)
         end
     end))
 
@@ -271,47 +415,147 @@ function Library:_makeDraggable()
             )
         end
     end))
+
+    self:_track(UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end))
+end
+
+function Library:_startStatsUpdater()
+    local frameCount = 0
+    local lastTime = tick()
+
+    self:_track(RunService.RenderStepped:Connect(function()
+        frameCount = frameCount + 1
+        local now = tick()
+        if now - lastTime >= 1 then
+            self._fps = math.floor(frameCount / (now - lastTime))
+            frameCount = 0
+            lastTime = now
+            if self.FpsLabel then
+                self.FpsLabel.Text = self._fps .. " FPS"
+            end
+        end
+    end))
+
+    task.spawn(function()
+        while not self._destroyed do
+            local ok, ping = pcall(function()
+                return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+            end)
+            if ok and ping then
+                self._ping = math.floor(ping)
+                if self.PingLabel then
+                    self.PingLabel.Text = self._ping .. " ms"
+                end
+            end
+            task.wait(1)
+        end
+    end)
+end
+
+function Library:_minimize()
+    if self._minimized then return end
+    self._minimized = true
+
+    self.TitleBar.Visible = false
+    self.Divider.Visible = false
+    self.Sidebar.Visible = false
+    self.Content.Visible = false
+    self.MinimizedBar.Visible = true
+
+    if self._sizeTween then
+        self._sizeTween:Cancel()
+        self._sizeTween = nil
+    end
+
+    self._sizeTween = TweenService:Create(
+        self.Main,
+        TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = self.MinimizedSize }
+    )
+    self._sizeTween:Play()
+end
+
+function Library:_restore()
+    if not self._minimized then return end
+    self._minimized = false
+
+    self.MinimizedBar.Visible = false
+
+    if self._sizeTween then
+        self._sizeTween:Cancel()
+        self._sizeTween = nil
+    end
+
+    local tween = TweenService:Create(
+        self.Main,
+        TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = self.Size }
+    )
+    self._sizeTween = tween
+    tween:Play()
+
+    tween.Completed:Connect(function()
+        if self._minimized or self._destroyed then return end
+        self.TitleBar.Visible = true
+        self.Divider.Visible = true
+        self.Sidebar.Visible = true
+        self.Content.Visible = true
+    end)
+end
+
+function Library:_animateIn()
+    local finalPos = self.Position
+    local startPos = UDim2.new(
+        finalPos.X.Scale,
+        finalPos.X.Offset,
+        finalPos.Y.Scale,
+        finalPos.Y.Offset + 30
+    )
+    self.Main.Position = startPos
+
+    local tween = TweenService:Create(
+        self.Main,
+        TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Position = finalPos }
+    )
+    tween:Play()
+    table.insert(self._tweens, tween)
 end
 
 function Library:CreateTab(config)
     config = config or {}
     local tab = {}
     tab.Name = config.Name or "Tab"
-    tab.Icon = config.Icon or "T"
     tab._library = self
 
-    local container = make("Frame", {
+    local button = make("TextButton", {
         Name = "Tab_" .. tab.Name,
-        Size = UDim2.new(0, 28, 0, 28),
+        Size = UDim2.new(1, 0, 0, 32),
         BackgroundColor3 = Color3.fromRGB(50, 50, 50),
         BorderSizePixel = 0,
-        ZIndex = 3,
-        Parent = self.TabBar,
+        Text = tab.Name,
+        TextColor3 = Color3.fromRGB(200, 200, 200),
+        Font = Enum.Font.GothamMedium,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        AutoButtonColor = false,
+        ZIndex = 4,
+        Parent = self.TabList,
     })
 
     make("UICorner", {
         CornerRadius = UDim.new(0, 4),
-        Parent = container,
+        Parent = button,
     })
 
-    local label = make("TextLabel", {
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 1,
-        Text = tab.Icon,
-        TextColor3 = Color3.fromRGB(200, 200, 200),
-        Font = Enum.Font.GothamBold,
-        TextSize = 13,
-        ZIndex = 4,
-        Parent = container,
-    })
-
-    local button = make("TextButton", {
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 1,
-        Text = "",
-        AutoButtonColor = false,
-        ZIndex = 5,
-        Parent = container,
+    make("UIPadding", {
+        PaddingLeft = UDim.new(0, 10),
+        Parent = button,
     })
 
     local page = make("Frame", {
@@ -353,8 +597,6 @@ function Library:CreateTab(config)
         Parent = scroll,
     })
 
-    tab._container = container
-    tab._label = label
     tab._button = button
     tab._page = page
     tab._scroll = scroll
@@ -368,16 +610,33 @@ function Library:CreateTab(config)
         tab:Select()
     end))
 
+    self:_track(button.MouseEnter:Connect(function()
+        if self._activeTab ~= tab then
+            TweenService:Create(button, TweenInfo.new(0.1), {
+                BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+            }):Play()
+        end
+    end))
+
+    self:_track(button.MouseLeave:Connect(function()
+        if self._activeTab ~= tab then
+            TweenService:Create(button, TweenInfo.new(0.1), {
+                BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+            }):Play()
+        end
+    end))
+
     function tab:CreateButton(cfg)
         cfg = cfg or {}
         local lib = self._library
+        local displayText = cfg.Text or cfg.Name or "Button"
 
         local btn = make("TextButton", {
             Name = cfg.Name or "Button",
             Size = UDim2.new(1, 0, 0, 32),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
-            Text = cfg.Text or cfg.Name or "Button",
+            Text = displayText,
             TextColor3 = Color3.fromRGB(220, 220, 220),
             Font = Enum.Font.GothamMedium,
             TextSize = 13,
@@ -394,10 +653,14 @@ function Library:CreateTab(config)
         makeStroke(btn, lib.DividerColor, 1)
 
         lib:_track(btn.MouseEnter:Connect(function()
-            btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+            TweenService:Create(btn, TweenInfo.new(0.12), {
+                BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+            }):Play()
         end))
         lib:_track(btn.MouseLeave:Connect(function()
-            btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+            TweenService:Create(btn, TweenInfo.new(0.12), {
+                BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+            }):Play()
         end))
         lib:_track(btn.MouseButton1Click:Connect(function()
             if type(cfg.Callback) == "function" then
@@ -412,9 +675,10 @@ function Library:CreateTab(config)
         cfg = cfg or {}
         local lib = self._library
         local state = cfg.Default == true
+        local displayName = cfg.Name or "Toggle"
 
         local row = make("Frame", {
-            Name = cfg.Name or "Toggle",
+            Name = displayName,
             Size = UDim2.new(1, 0, 0, 32),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -433,7 +697,7 @@ function Library:CreateTab(config)
             Size = UDim2.new(1, -56, 1, 0),
             Position = UDim2.new(0, 12, 0, 0),
             BackgroundTransparency = 1,
-            Text = cfg.Name or "Toggle",
+            Text = displayName,
             TextColor3 = Color3.fromRGB(220, 220, 220),
             Font = Enum.Font.GothamMedium,
             TextSize = 13,
@@ -481,8 +745,11 @@ function Library:CreateTab(config)
         })
 
         local function apply()
-            switch.BackgroundColor3 = state and Color3.fromRGB(90, 160, 90) or Color3.fromRGB(70, 70, 70)
-            knob.Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+            TweenService:Create(switch, TweenInfo.new(0.15), {
+                BackgroundColor3 = state and Color3.fromRGB(90, 160, 90) or Color3.fromRGB(70, 70, 70),
+            }):Play()
+            local targetPos = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+            TweenService:Create(knob, TweenInfo.new(0.15), { Position = targetPos }):Play()
         end
 
         lib:_track(hit.MouseButton1Click:Connect(function()
@@ -502,9 +769,10 @@ function Library:CreateTab(config)
         local options = cfg.Options or {}
         local selected = cfg.Default or options[1] or ""
         local open = false
+        local displayName = cfg.Name or "Dropdown"
 
         local row = make("Frame", {
-            Name = cfg.Name or "Dropdown",
+            Name = displayName,
             Size = UDim2.new(1, 0, 0, 32),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -524,7 +792,7 @@ function Library:CreateTab(config)
             Size = UDim2.new(1, -40, 0, 32),
             Position = UDim2.new(0, 12, 0, 0),
             BackgroundTransparency = 1,
-            Text = cfg.Name or "Dropdown",
+            Text = displayName,
             TextColor3 = Color3.fromRGB(220, 220, 220),
             Font = Enum.Font.GothamMedium,
             TextSize = 13,
@@ -597,8 +865,11 @@ function Library:CreateTab(config)
         })
 
         local function refresh()
-            row.Size = UDim2.new(1, 0, 0, open and (32 + 28 * #options + 8) or 32)
+            local targetHeight = open and (32 + 28 * #options + 8) or 32
             listFrame.Visible = open
+            TweenService:Create(row, TweenInfo.new(0.15), {
+                Size = UDim2.new(1, 0, 0, targetHeight),
+            }):Play()
             arrow.Text = open and "▴" or "▾"
         end
 
@@ -647,9 +918,9 @@ function Library:CreateTab(config)
     end
 
     function tab:Destroy()
-        if container then
-            container:Destroy()
-            container = nil
+        if button then
+            button:Destroy()
+            button = nil
         end
         if page then
             page:Destroy()
@@ -658,6 +929,11 @@ function Library:CreateTab(config)
     end
 
     self._tabs[tab.Name] = tab
+
+    if not self._activeTab then
+        self:_selectTab(tab)
+    end
+
     return tab
 end
 
@@ -666,16 +942,20 @@ function Library:_selectTab(tab)
         if t._page then
             t._page.Visible = false
         end
-        if t._container then
-            t._container.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        if t._button then
+            TweenService:Create(t._button, TweenInfo.new(0.12), {
+                BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+            }):Play()
         end
     end
     self._activeTab = tab
     if tab and tab._page then
         tab._page.Visible = true
     end
-    if tab and tab._container then
-        tab._container.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+    if tab and tab._button then
+        TweenService:Create(tab._button, TweenInfo.new(0.12), {
+            BackgroundColor3 = Color3.fromRGB(75, 75, 75),
+        }):Play()
     end
 end
 
@@ -702,14 +982,19 @@ function Library:Destroy()
     table.clear(self._cleanupCallbacks)
 
     for _, tab in pairs(self._tabs) do
-        if tab._container then
-            pcall(function() tab._container:Destroy() end)
+        if tab._button then
+            pcall(function() tab._button:Destroy() end)
         end
         if tab._page then
             pcall(function() tab._page:Destroy() end)
         end
     end
     table.clear(self._tabs)
+
+    if self._sizeTween then
+        pcall(function() self._sizeTween:Cancel() end)
+        self._sizeTween = nil
+    end
 
     for _, tween in ipairs(self._tweens) do
         pcall(function() tween:Cancel() end)
