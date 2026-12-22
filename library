@@ -31,10 +31,6 @@ local function makeStroke(parent, color, thickness)
     })
 end
 
-local function isMobile()
-    return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-end
-
 function Library.new(config)
     config = config or {}
     local self = setmetatable({}, Library)
@@ -326,8 +322,6 @@ function Library:CreateTab(config)
         Parent = self.Content,
     })
 
-    make("UIScrollFrame", {})
-
     local scroll = make("ScrollingFrame", {
         Size = UDim2.new(1, 0, 1, 0),
         BackgroundTransparency = 1,
@@ -336,6 +330,7 @@ function Library:CreateTab(config)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollBarThickness = 4,
         ScrollBarImageColor3 = Color3.fromRGB(70, 70, 70),
+        Active = true,
         ZIndex = 3,
         Parent = page,
     })
@@ -368,6 +363,10 @@ function Library:CreateTab(config)
     function tab:Select()
         self._library:_selectTab(self)
     end
+
+    self:_track(button.MouseButton1Click:Connect(function()
+        tab:Select()
+    end))
 
     function tab:CreateButton(cfg)
         cfg = cfg or {}
@@ -427,7 +426,7 @@ function Library:CreateTab(config)
 
         makeStroke(row, self.DividerColor, 1)
 
-        local label = make("TextLabel", {
+        make("TextLabel", {
             Size = UDim2.new(1, -56, 1, 0),
             Position = UDim2.new(0, 12, 0, 0),
             BackgroundTransparency = 1,
@@ -473,6 +472,7 @@ function Library:CreateTab(config)
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
+            Active = true,
             ZIndex = 7,
             Parent = row,
         })
@@ -516,7 +516,7 @@ function Library:CreateTab(config)
 
         makeStroke(row, self.DividerColor, 1)
 
-        local label = make("TextLabel", {
+        make("TextLabel", {
             Size = UDim2.new(1, -40, 0, 32),
             Position = UDim2.new(0, 12, 0, 0),
             BackgroundTransparency = 1,
@@ -559,6 +559,7 @@ function Library:CreateTab(config)
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
+            Active = true,
             ZIndex = 6,
             Parent = row,
         })
@@ -579,7 +580,7 @@ function Library:CreateTab(config)
             Parent = listFrame,
         })
 
-        local listLayout = make("UIListLayout", {
+        make("UIListLayout", {
             FillDirection = Enum.FillDirection.Vertical,
             SortOrder = Enum.SortOrder.LayoutOrder,
             Parent = listFrame,
@@ -590,8 +591,6 @@ function Library:CreateTab(config)
             PaddingBottom = UDim.new(0, 4),
             Parent = listFrame,
         })
-
-        local optionButtons = {}
 
         local function refresh()
             row.Size = UDim2.new(1, 0, 0, open and (32 + 28 * #options + 8) or 32)
@@ -633,8 +632,6 @@ function Library:CreateTab(config)
             self:_track(optBtn.MouseButton1Click:Connect(function()
                 selectOption(opt)
             end))
-
-            table.insert(optionButtons, optBtn)
         end
 
         self:_track(hit.MouseButton1Click:Connect(function()
@@ -661,7 +658,6 @@ function Library:CreateTab(config)
 end
 
 function Library:_selectTab(tab)
-    if self._activeTab == tab then return end
     for _, t in pairs(self._tabs) do
         if t._page then
             t._page.Visible = false
