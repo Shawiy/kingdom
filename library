@@ -45,8 +45,8 @@ local FONT_FAMILIES = {
     },
     ["Ubuntu"] = {
         Regular = Enum.Font.Ubuntu,
-        Medium = Enum.Font.UbuntuMedium,
-        Bold = Enum.Font.UbuntuBold,
+        Medium = Enum.Font.Ubuntu,
+        Bold = Enum.Font.Ubuntu,
     },
     ["Fredoka One"] = {
         Regular = Enum.Font.FredokaOne,
@@ -72,8 +72,6 @@ local FONT_STYLE = {
     [Enum.Font.SourceSansSemibold] = "Medium",
     [Enum.Font.SourceSansBold] = "Bold",
     [Enum.Font.Ubuntu] = "Regular",
-    [Enum.Font.UbuntuMedium] = "Medium",
-    [Enum.Font.UbuntuBold] = "Bold",
     [Enum.Font.FredokaOne] = "Regular",
     [Enum.Font.Code] = "Regular",
 }
@@ -513,7 +511,13 @@ function Library:SetFont(familyName)
     self._currentFontFamily = familyName
     for _, desc in ipairs(self.ScreenGui:GetDescendants()) do
         if desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
-            local style = FONT_STYLE[desc.Font] or "Regular"
+            local orig = desc:GetAttribute("_OrigFont")
+            if not orig then
+                orig = desc.Font.Name
+                pcall(function() desc:SetAttribute("_OrigFont", orig) end)
+            end
+            local origEnum = Enum.Font[orig]
+            local style = origEnum and FONT_STYLE[origEnum] or "Regular"
             desc.Font = family[style] or family.Regular
         end
     end
@@ -595,6 +599,7 @@ function Library:Notify(cfg)
         ZIndex = 2,
         Parent = card,
     })
+    pcall(function() titleLabel:SetAttribute("_OrigFont", "GothamBold") end)
 
     local descLabel = nil
     if hasDesc then
@@ -614,6 +619,7 @@ function Library:Notify(cfg)
             ZIndex = 2,
             Parent = card,
         })
+        pcall(function() descLabel:SetAttribute("_OrigFont", "Gotham") end)
     end
 
     TweenService:Create(card, TweenInfo.new(0.2), { BackgroundTransparency = 0 }):Play()
