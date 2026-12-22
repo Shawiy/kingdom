@@ -27,6 +27,57 @@ local function shortenKeyName(keyCode)
     return SHORT_KEYS[keyCode.Name] or keyCode.Name
 end
 
+local FONT_FAMILIES = {
+    ["Gotham"] = {
+        Regular = Enum.Font.Gotham,
+        Medium = Enum.Font.GothamMedium,
+        Bold = Enum.Font.GothamBold,
+    },
+    ["Arial"] = {
+        Regular = Enum.Font.Arial,
+        Medium = Enum.Font.Arial,
+        Bold = Enum.Font.ArialBold,
+    },
+    ["Source Sans"] = {
+        Regular = Enum.Font.SourceSans,
+        Medium = Enum.Font.SourceSansSemibold,
+        Bold = Enum.Font.SourceSansBold,
+    },
+    ["Ubuntu"] = {
+        Regular = Enum.Font.Ubuntu,
+        Medium = Enum.Font.UbuntuMedium,
+        Bold = Enum.Font.UbuntuBold,
+    },
+    ["Fredoka One"] = {
+        Regular = Enum.Font.FredokaOne,
+        Medium = Enum.Font.FredokaOne,
+        Bold = Enum.Font.FredokaOne,
+    },
+    ["Code"] = {
+        Regular = Enum.Font.Code,
+        Medium = Enum.Font.Code,
+        Bold = Enum.Font.Code,
+    },
+}
+
+local FONT_STYLE = {
+    [Enum.Font.Gotham] = "Regular",
+    [Enum.Font.GothamMedium] = "Medium",
+    [Enum.Font.GothamSemibold] = "Medium",
+    [Enum.Font.GothamBold] = "Bold",
+    [Enum.Font.GothamBlack] = "Bold",
+    [Enum.Font.Arial] = "Regular",
+    [Enum.Font.ArialBold] = "Bold",
+    [Enum.Font.SourceSans] = "Regular",
+    [Enum.Font.SourceSansSemibold] = "Medium",
+    [Enum.Font.SourceSansBold] = "Bold",
+    [Enum.Font.Ubuntu] = "Regular",
+    [Enum.Font.UbuntuMedium] = "Medium",
+    [Enum.Font.UbuntuBold] = "Bold",
+    [Enum.Font.FredokaOne] = "Regular",
+    [Enum.Font.Code] = "Regular",
+}
+
 local function safeParent()
     local ok, result = pcall(function()
         return gethui and gethui() or CoreGui
@@ -91,6 +142,7 @@ function Library.new(config)
     self.TabColor = config.TabColor or Color3.fromRGB(42, 42, 42)
     self.TabHoverColor = config.TabHoverColor or Color3.fromRGB(55, 55, 55)
     self.TabActiveColor = config.TabActiveColor or Color3.fromRGB(75, 75, 75)
+    self.TabInactiveTextTransparency = config.TabInactiveTextTransparency or 0.4
     self.CornerRadius = config.CornerRadius or UDim.new(0, 6)
     self.Draggable = config.Draggable ~= false
     self.TopBarHeight = config.TopBarHeight or 44
@@ -108,6 +160,7 @@ function Library.new(config)
     self._sizeTween = nil
     self._fps = 0
     self._ping = 0
+    self._currentFontFamily = config.Font or "Gotham"
 
     self:_build()
     if self.Draggable then
@@ -454,6 +507,18 @@ function Library:_buildNotifications()
     })
 end
 
+function Library:SetFont(familyName)
+    local family = FONT_FAMILIES[familyName]
+    if not family then return end
+    self._currentFontFamily = familyName
+    for _, desc in ipairs(self.ScreenGui:GetDescendants()) do
+        if desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
+            local style = FONT_STYLE[desc.Font] or "Regular"
+            desc.Font = family[style] or family.Regular
+        end
+    end
+end
+
 function Library:SetNotificationPosition(pos)
     local layout = self.NotifContainer:FindFirstChildOfClass("UIListLayout")
     local w = self.NotificationWidth
@@ -492,6 +557,7 @@ function Library:Notify(cfg)
     local duration = cfg.Duration or 3
     local hasDesc = desc ~= ""
     local cardHeight = hasDesc and 44 or 28
+    local fam = FONT_FAMILIES[self._currentFontFamily] or FONT_FAMILIES["Gotham"]
 
     local card = make("Frame", {
         Size = UDim2.new(1, 0, 0, cardHeight),
@@ -521,7 +587,7 @@ function Library:Notify(cfg)
         BackgroundTransparency = 1,
         Text = title,
         TextColor3 = Color3.fromRGB(230, 230, 230),
-        Font = Enum.Font.GothamBold,
+        Font = fam.Bold,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -538,7 +604,7 @@ function Library:Notify(cfg)
             BackgroundTransparency = 1,
             Text = desc,
             TextColor3 = Color3.fromRGB(170, 170, 170),
-            Font = Enum.Font.Gotham,
+            Font = fam.Regular,
             TextSize = 9,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = Enum.TextYAlignment.Top,
@@ -724,9 +790,11 @@ function Library:CreateTab(config)
         Name = "Tab_" .. tab.Name,
         Size = UDim2.new(1, 0, 0, 32),
         BackgroundColor3 = self.TabColor,
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Text = tab.Name,
         TextColor3 = Color3.fromRGB(200, 200, 200),
+        TextTransparency = self.TabInactiveTextTransparency,
         Font = Enum.Font.GothamMedium,
         TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -811,6 +879,7 @@ function Library:CreateTab(config)
     self:_track(button.MouseEnter:Connect(function()
         if self._activeTab ~= tab then
             TweenService:Create(button, TweenInfo.new(0.1), {
+                BackgroundTransparency = 0,
                 BackgroundColor3 = self.TabHoverColor,
             }):Play()
         end
@@ -819,7 +888,7 @@ function Library:CreateTab(config)
     self:_track(button.MouseLeave:Connect(function()
         if self._activeTab ~= tab then
             TweenService:Create(button, TweenInfo.new(0.1), {
-                BackgroundColor3 = self.TabColor,
+                BackgroundTransparency = 1,
             }):Play()
         end
     end))
@@ -1863,7 +1932,8 @@ function Library:_selectTab(tab)
         end
         if t._button then
             TweenService:Create(t._button, TweenInfo.new(0.12), {
-                BackgroundColor3 = self.TabColor,
+                BackgroundTransparency = 1,
+                TextTransparency = self.TabInactiveTextTransparency,
             }):Play()
         end
     end
@@ -1873,7 +1943,9 @@ function Library:_selectTab(tab)
     end
     if tab and tab._button then
         TweenService:Create(tab._button, TweenInfo.new(0.12), {
+            BackgroundTransparency = 0,
             BackgroundColor3 = self.TabActiveColor,
+            TextTransparency = 0,
         }):Play()
     end
 end
