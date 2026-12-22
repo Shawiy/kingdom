@@ -278,6 +278,7 @@ function Library:CreateTab(config)
     local tab = {}
     tab.Name = config.Name or "Tab"
     tab.Icon = config.Icon or "T"
+    tab._library = self
 
     local container = make("Frame", {
         Name = "Tab_" .. tab.Name,
@@ -358,7 +359,6 @@ function Library:CreateTab(config)
     tab._page = page
     tab._scroll = scroll
     tab._list = list
-    tab._library = self
 
     function tab:Select()
         self._library:_selectTab(self)
@@ -370,6 +370,8 @@ function Library:CreateTab(config)
 
     function tab:CreateButton(cfg)
         cfg = cfg or {}
+        local lib = self._library
+
         local btn = make("TextButton", {
             Name = cfg.Name or "Button",
             Size = UDim2.new(1, 0, 0, 32),
@@ -389,15 +391,15 @@ function Library:CreateTab(config)
             Parent = btn,
         })
 
-        makeStroke(btn, self.DividerColor, 1)
+        makeStroke(btn, lib.DividerColor, 1)
 
-        self:_track(btn.MouseEnter:Connect(function()
+        lib:_track(btn.MouseEnter:Connect(function()
             btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
         end))
-        self:_track(btn.MouseLeave:Connect(function()
+        lib:_track(btn.MouseLeave:Connect(function()
             btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
         end))
-        self:_track(btn.MouseButton1Click:Connect(function()
+        lib:_track(btn.MouseButton1Click:Connect(function()
             if type(cfg.Callback) == "function" then
                 pcall(cfg.Callback)
             end
@@ -408,6 +410,7 @@ function Library:CreateTab(config)
 
     function tab:CreateToggle(cfg)
         cfg = cfg or {}
+        local lib = self._library
         local state = cfg.Default == true
 
         local row = make("Frame", {
@@ -424,7 +427,7 @@ function Library:CreateTab(config)
             Parent = row,
         })
 
-        makeStroke(row, self.DividerColor, 1)
+        makeStroke(row, lib.DividerColor, 1)
 
         make("TextLabel", {
             Size = UDim2.new(1, -56, 1, 0),
@@ -482,7 +485,7 @@ function Library:CreateTab(config)
             knob.Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
         end
 
-        self:_track(hit.MouseButton1Click:Connect(function()
+        lib:_track(hit.MouseButton1Click:Connect(function()
             state = not state
             apply()
             if type(cfg.Callback) == "function" then
@@ -495,6 +498,7 @@ function Library:CreateTab(config)
 
     function tab:CreateDropdown(cfg)
         cfg = cfg or {}
+        local lib = self._library
         local options = cfg.Options or {}
         local selected = cfg.Default or options[1] or ""
         local open = false
@@ -514,7 +518,7 @@ function Library:CreateTab(config)
             Parent = row,
         })
 
-        makeStroke(row, self.DividerColor, 1)
+        makeStroke(row, lib.DividerColor, 1)
 
         make("TextLabel", {
             Size = UDim2.new(1, -40, 0, 32),
@@ -623,18 +627,18 @@ function Library:CreateTab(config)
                 Parent = listFrame,
             })
 
-            self:_track(optBtn.MouseEnter:Connect(function()
+            lib:_track(optBtn.MouseEnter:Connect(function()
                 optBtn.BackgroundColor3 = Color3.fromRGB(58, 58, 58)
             end))
-            self:_track(optBtn.MouseLeave:Connect(function()
+            lib:_track(optBtn.MouseLeave:Connect(function()
                 optBtn.BackgroundColor3 = Color3.fromRGB(44, 44, 44)
             end))
-            self:_track(optBtn.MouseButton1Click:Connect(function()
+            lib:_track(optBtn.MouseButton1Click:Connect(function()
                 selectOption(opt)
             end))
         end
 
-        self:_track(hit.MouseButton1Click:Connect(function()
+        lib:_track(hit.MouseButton1Click:Connect(function()
             open = not open
             refresh()
         end))
