@@ -23,27 +23,34 @@ local function make(class, props)
 end
 
 local function makeStroke(parent, color, thickness)
-    local stroke = make("UIStroke", {
+    return make("UIStroke", {
         Color = color,
         Thickness = thickness or 1,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Parent = parent,
     })
-    return stroke
+end
+
+local function isMobile()
+    return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 end
 
 function Library.new(config)
     config = config or {}
     local self = setmetatable({}, Library)
 
-    self.Title = config.Title or "Library"
-    self.Size = config.Size or UDim2.new(0, 500, 0, 320)
-    self.Position = config.Position or UDim2.new(0.5, -250, 0.5, -160)
+    self.Title = config.Title or "Kingdom"
+    self.Version = config.Version or "v1.0"
+    self.VersionText = config.VersionText or self.Version
+    self.Size = config.Size or (isMobile() and UDim2.new(0, 620, 0, 380) or UDim2.new(0, 620, 0, 380))
+    self.Position = config.Position or UDim2.new(0.5, -310, 0.5, -190)
     self.BackgroundColor = config.BackgroundColor or Color3.fromRGB(37, 37, 37)
     self.StrokeColor = config.StrokeColor or Color3.fromRGB(42, 42, 42)
     self.StrokeThickness = config.StrokeThickness or 1
+    self.DividerColor = config.DividerColor or Color3.fromRGB(42, 42, 42)
     self.CornerRadius = config.CornerRadius or UDim.new(0, 6)
     self.Draggable = config.Draggable ~= false
+    self.TopBarHeight = config.TopBarHeight or 44
 
     self._connections = {}
     self._tweens = {}
@@ -67,7 +74,7 @@ function Library:_build()
     local parent = safeParent()
 
     self.ScreenGui = make("ScreenGui", {
-        Name = "LuaLibrary_" .. tostring(math.random(100000, 999999)),
+        Name = "Kingdom_" .. tostring(math.random(100000, 999999)),
         ResetOnSpawn = false,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
         IgnoreGuiInset = true,
@@ -94,21 +101,47 @@ function Library:_build()
 
     self.TitleBar = make("Frame", {
         Name = "TitleBar",
-        Size = UDim2.new(1, 0, 0, 36),
+        Size = UDim2.new(1, 0, 0, self.TopBarHeight),
         Position = UDim2.new(0, 0, 0, 0),
         BackgroundTransparency = 1,
         Parent = self.Main,
     })
 
+    self.Badge = make("Frame", {
+        Name = "VersionBadge",
+        Size = UDim2.new(0, 60, 0, 20),
+        Position = UDim2.new(0, 12, 0.5, -10),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BorderSizePixel = 0,
+        Parent = self.TitleBar,
+    })
+
+    make("UICorner", {
+        CornerRadius = UDim.new(0, 4),
+        Parent = self.Badge,
+    })
+
+    self.BadgeText = make("TextLabel", {
+        Name = "VersionText",
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        Text = self.VersionText,
+        TextColor3 = self.BackgroundColor,
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        TextScaled = false,
+        Parent = self.Badge,
+    })
+
     self.TitleLabel = make("TextLabel", {
         Name = "Title",
-        Size = UDim2.new(1, -44, 1, 0),
-        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(1, -140, 1, 0),
+        Position = UDim2.new(0, 80, 0, 0),
         BackgroundTransparency = 1,
         Text = self.Title,
         TextColor3 = Color3.fromRGB(230, 230, 230),
         Font = Enum.Font.GothamMedium,
-        TextSize = 14,
+        TextSize = 15,
         TextXAlignment = Enum.TextXAlignment.Left,
         Parent = self.TitleBar,
     })
@@ -116,38 +149,40 @@ function Library:_build()
     self.CloseButton = make("TextButton", {
         Name = "Close",
         Size = UDim2.new(0, 28, 0, 28),
-        Position = UDim2.new(1, -34, 0, 4),
-        BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+        Position = UDim2.new(1, -38, 0.5, -14),
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Text = "×",
-        TextColor3 = Color3.fromRGB(220, 220, 220),
+        TextColor3 = Color3.fromRGB(200, 200, 200),
         Font = Enum.Font.GothamBold,
-        TextSize = 16,
+        TextSize = 20,
         AutoButtonColor = false,
         Parent = self.TitleBar,
     })
 
-    make("UICorner", {
-        CornerRadius = UDim.new(0, 4),
-        Parent = self.CloseButton,
-    })
-
-    makeStroke(self.CloseButton, self.StrokeColor, self.StrokeThickness)
-
     self:_track(self.CloseButton.MouseEnter:Connect(function()
-        self.CloseButton.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+        self.CloseButton.TextColor3 = Color3.fromRGB(220, 80, 80)
     end))
     self:_track(self.CloseButton.MouseLeave:Connect(function()
-        self.CloseButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        self.CloseButton.TextColor3 = Color3.fromRGB(200, 200, 200)
     end))
     self:_track(self.CloseButton.MouseButton1Click:Connect(function()
         self:Destroy()
     end))
 
+    self.Divider = make("Frame", {
+        Name = "Divider",
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 0, self.TopBarHeight),
+        BackgroundColor3 = self.DividerColor,
+        BorderSizePixel = 0,
+        Parent = self.Main,
+    })
+
     self.Content = make("Frame", {
         Name = "Content",
-        Size = UDim2.new(1, 0, 1, -36),
-        Position = UDim2.new(0, 0, 0, 36),
+        Size = UDim2.new(1, 0, 1, -(self.TopBarHeight + 1)),
+        Position = UDim2.new(0, 0, 0, self.TopBarHeight + 1),
         BackgroundTransparency = 1,
         Parent = self.Main,
     })
@@ -157,6 +192,7 @@ function Library:_makeDraggable()
     local dragging = false
     local dragStart = nil
     local startPos = nil
+    local inputChangedConn = nil
 
     self:_track(self.TitleBar.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -165,17 +201,16 @@ function Library:_makeDraggable()
             dragStart = input.Position
             startPos = self.Main.Position
 
-            local moveConn
-            moveConn = input.Changed:Connect(function()
+            inputChangedConn = input.Changed:Connect(function()
                 if input.UserInputState == Enum.UserInputState.End then
                     dragging = false
-                    if moveConn then
-                        moveConn:Disconnect()
-                        moveConn = nil
+                    if inputChangedConn then
+                        inputChangedConn:Disconnect()
+                        inputChangedConn = nil
                     end
                 end
             end)
-            table.insert(self._connections, moveConn)
+            table.insert(self._connections, inputChangedConn)
         end
     end))
 
