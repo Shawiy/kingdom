@@ -8,6 +8,25 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 
+local SHORT_KEYS = {
+    RightControl = "RCtrl",
+    LeftControl = "LCtrl",
+    RightShift = "RShift",
+    LeftShift = "LShift",
+    RightAlt = "RAlt",
+    LeftAlt = "LAlt",
+    RightSuper = "RSuper",
+    LeftSuper = "LSuper",
+    Return = "Enter",
+    Backspace = "Bksp",
+    CapsLock = "Caps",
+}
+
+local function shortenKeyName(keyCode)
+    if not keyCode then return "None" end
+    return SHORT_KEYS[keyCode.Name] or keyCode.Name
+end
+
 local function safeParent()
     local ok, result = pcall(function()
         return gethui and gethui() or CoreGui
@@ -69,6 +88,9 @@ function Library.new(config)
     self.StrokeThickness = config.StrokeThickness or 1
     self.DividerColor = config.DividerColor or Color3.fromRGB(42, 42, 42)
     self.DescriptionColor = config.DescriptionColor or Color3.fromRGB(140, 140, 140)
+    self.TabColor = config.TabColor or Color3.fromRGB(42, 42, 42)
+    self.TabHoverColor = config.TabHoverColor or Color3.fromRGB(55, 55, 55)
+    self.TabActiveColor = config.TabActiveColor or Color3.fromRGB(75, 75, 75)
     self.CornerRadius = config.CornerRadius or UDim.new(0, 6)
     self.Draggable = config.Draggable ~= false
     self.TopBarHeight = config.TopBarHeight or 44
@@ -658,21 +680,6 @@ function Library:_animateIn()
     table.insert(self._tweens, tween)
 end
 
-function Library:_addDescription(row, parent, text, width, y)
-    return make("TextLabel", {
-        Size = UDim2.new(1, -24, 0, 14),
-        Position = UDim2.new(0, 12, 0, y),
-        BackgroundTransparency = 1,
-        Text = text,
-        TextColor3 = self.DescriptionColor,
-        Font = Enum.Font.Gotham,
-        TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 5,
-        Parent = parent,
-    })
-end
-
 function Library:CreateTab(config)
     config = config or {}
     local tab = {}
@@ -682,7 +689,7 @@ function Library:CreateTab(config)
     local button = make("TextButton", {
         Name = "Tab_" .. tab.Name,
         Size = UDim2.new(1, 0, 0, 32),
-        BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+        BackgroundColor3 = self.TabColor,
         BorderSizePixel = 0,
         Text = tab.Name,
         TextColor3 = Color3.fromRGB(200, 200, 200),
@@ -697,6 +704,12 @@ function Library:CreateTab(config)
 
     make("UICorner", {
         CornerRadius = UDim.new(0, 4),
+        Parent = button,
+    })
+
+    make("UIGradient", {
+        Transparency = NumberSequence.new(0, 1),
+        Rotation = 0,
         Parent = button,
     })
 
@@ -760,7 +773,7 @@ function Library:CreateTab(config)
     self:_track(button.MouseEnter:Connect(function()
         if self._activeTab ~= tab then
             TweenService:Create(button, TweenInfo.new(0.1), {
-                BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+                BackgroundColor3 = self.TabHoverColor,
             }):Play()
         end
     end))
@@ -768,7 +781,7 @@ function Library:CreateTab(config)
     self:_track(button.MouseLeave:Connect(function()
         if self._activeTab ~= tab then
             TweenService:Create(button, TweenInfo.new(0.1), {
-                BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+                BackgroundColor3 = self.TabColor,
             }):Play()
         end
     end))
@@ -1018,10 +1031,10 @@ function Library:CreateTab(config)
             Size = UDim2.new(0, 20, 0, headerHeight),
             Position = UDim2.new(1, -24, 0, 0),
             BackgroundTransparency = 1,
-            Text = "▾",
+            Text = "+",
             TextColor3 = Color3.fromRGB(180, 180, 180),
             Font = Enum.Font.GothamBold,
-            TextSize = 12,
+            TextSize = 14,
             ZIndex = 5,
             Parent = row,
         })
@@ -1079,7 +1092,7 @@ function Library:CreateTab(config)
             TweenService:Create(row, TweenInfo.new(0.15), {
                 Size = UDim2.new(1, 0, 0, targetHeight),
             }):Play()
-            arrow.Text = open and "▴" or "▾"
+            arrow.Text = open and "-" or "+"
             updateDisplay()
         end
 
@@ -1192,10 +1205,10 @@ function Library:CreateTab(config)
             Size = UDim2.new(0, 20, 0, headerHeight),
             Position = UDim2.new(1, -24, 0, 0),
             BackgroundTransparency = 1,
-            Text = "▾",
+            Text = "+",
             TextColor3 = Color3.fromRGB(180, 180, 180),
             Font = Enum.Font.GothamBold,
-            TextSize = 12,
+            TextSize = 14,
             ZIndex = 5,
             Parent = row,
         })
@@ -1267,7 +1280,7 @@ function Library:CreateTab(config)
             TweenService:Create(row, TweenInfo.new(0.15), {
                 Size = UDim2.new(1, 0, 0, targetHeight),
             }):Play()
-            arrow.Text = open and "▴" or "▾"
+            arrow.Text = open and "-" or "+"
             updateDisplay()
         end
 
@@ -1564,8 +1577,6 @@ function Library:CreateTab(config)
             Parent = knob,
         })
 
-        row.Value = value
-
         local function updateFromX(x)
             local trackPos = track.AbsolutePosition.X
             local trackSize = track.AbsoluteSize.X
@@ -1579,7 +1590,6 @@ function Library:CreateTab(config)
             end
             newValue = math.clamp(newValue, min, max)
             value = newValue
-            row.Value = value
             valueLabel.Text = tostring(value) .. suffix
             fill.Size = UDim2.new((value - min) / math.max(1, max - min), 0, 1, 0)
             knob.Position = UDim2.new((value - min) / math.max(1, max - min), -7, 0.5, -7)
@@ -1611,6 +1621,8 @@ function Library:CreateTab(config)
                 sliding = false
             end
         end))
+
+        row.GetValue = function() return value end
 
         return row
     end
@@ -1673,7 +1685,7 @@ function Library:CreateTab(config)
             Position = UDim2.new(1, -104, 0, hasDesc and 4 or 5),
             BackgroundColor3 = Color3.fromRGB(60, 60, 60),
             BorderSizePixel = 0,
-            Text = currentKey and currentKey.Name or "None",
+            Text = shortenKeyName(currentKey),
             TextColor3 = Color3.fromRGB(220, 220, 220),
             Font = Enum.Font.Gotham,
             TextSize = 12,
@@ -1693,7 +1705,7 @@ function Library:CreateTab(config)
         lib:_track(bindBtn.MouseButton1Click:Connect(function()
             if listening then
                 listening = false
-                bindBtn.Text = currentKey and currentKey.Name or "None"
+                bindBtn.Text = shortenKeyName(currentKey)
                 bindBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
             else
                 listening = true
@@ -1706,9 +1718,15 @@ function Library:CreateTab(config)
             if not listening then return end
             if processed then return end
             if input.UserInputType == Enum.UserInputType.Keyboard then
+                if input.KeyCode == Enum.KeyCode.Escape then
+                    listening = false
+                    bindBtn.Text = shortenKeyName(currentKey)
+                    bindBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+                    return
+                end
                 currentKey = input.KeyCode
                 listening = false
-                bindBtn.Text = currentKey.Name
+                bindBtn.Text = shortenKeyName(currentKey)
                 bindBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
                 if type(cfg.Callback) == "function" then
                     pcall(cfg.Callback, currentKey)
@@ -1801,7 +1819,7 @@ function Library:_selectTab(tab)
         end
         if t._button then
             TweenService:Create(t._button, TweenInfo.new(0.12), {
-                BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+                BackgroundColor3 = self.TabColor,
             }):Play()
         end
     end
@@ -1811,7 +1829,7 @@ function Library:_selectTab(tab)
     end
     if tab and tab._button then
         TweenService:Create(tab._button, TweenInfo.new(0.12), {
-            BackgroundColor3 = Color3.fromRGB(75, 75, 75),
+            BackgroundColor3 = self.TabActiveColor,
         }):Play()
     end
 end
