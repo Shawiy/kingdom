@@ -42,7 +42,7 @@ function Library.new(config)
     self.Title = config.Title or "Kingdom"
     self.Version = config.Version or "v1.0"
     self.VersionText = config.VersionText or self.Version
-    self.Size = config.Size or (isMobile() and UDim2.new(0, 620, 0, 380) or UDim2.new(0, 620, 0, 380))
+    self.Size = config.Size or UDim2.new(0, 620, 0, 380)
     self.Position = config.Position or UDim2.new(0.5, -310, 0.5, -190)
     self.BackgroundColor = config.BackgroundColor or Color3.fromRGB(37, 37, 37)
     self.StrokeColor = config.StrokeColor or Color3.fromRGB(42, 42, 42)
@@ -89,21 +89,24 @@ function Library:_build()
         BorderSizePixel = 0,
         ClipsDescendants = true,
         Active = true,
+        ZIndex = 1,
         Parent = self.ScreenGui,
     })
 
-    self.Corner = make("UICorner", {
+    make("UICorner", {
         CornerRadius = self.CornerRadius,
         Parent = self.Main,
     })
 
-    self.Stroke = makeStroke(self.Main, self.StrokeColor, self.StrokeThickness)
+    makeStroke(self.Main, self.StrokeColor, self.StrokeThickness)
 
     self.TitleBar = make("Frame", {
         Name = "TitleBar",
         Size = UDim2.new(1, 0, 0, self.TopBarHeight),
         Position = UDim2.new(0, 0, 0, 0),
         BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 2,
         Parent = self.Main,
     })
 
@@ -113,6 +116,7 @@ function Library:_build()
         Position = UDim2.new(0, 12, 0.5, -10),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
         BorderSizePixel = 0,
+        ZIndex = 3,
         Parent = self.TitleBar,
     })
 
@@ -129,7 +133,7 @@ function Library:_build()
         TextColor3 = self.BackgroundColor,
         Font = Enum.Font.GothamBold,
         TextSize = 10,
-        TextScaled = false,
+        ZIndex = 4,
         Parent = self.Badge,
     })
 
@@ -143,6 +147,7 @@ function Library:_build()
         Font = Enum.Font.GothamMedium,
         TextSize = 15,
         TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 3,
         Parent = self.TitleBar,
     })
 
@@ -157,6 +162,8 @@ function Library:_build()
         Font = Enum.Font.GothamBold,
         TextSize = 20,
         AutoButtonColor = false,
+        Selectable = false,
+        ZIndex = 4,
         Parent = self.TitleBar,
     })
 
@@ -176,6 +183,7 @@ function Library:_build()
         Position = UDim2.new(0, 0, 0, self.TopBarHeight),
         BackgroundColor3 = self.DividerColor,
         BorderSizePixel = 0,
+        ZIndex = 2,
         Parent = self.Main,
     })
 
@@ -184,6 +192,8 @@ function Library:_build()
         Size = UDim2.new(1, 0, 1, -(self.TopBarHeight + 1)),
         Position = UDim2.new(0, 0, 0, self.TopBarHeight + 1),
         BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 3,
         Parent = self.Main,
     })
 end
