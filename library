@@ -182,26 +182,6 @@ local function escapeRich(s)
     return s
 end
 
-local function fpsColor(fps)
-    if fps <= 30 then
-        return Color3.fromRGB(200, 70, 70)
-    elseif fps <= 80 then
-        return Color3.fromRGB(220, 150, 60)
-    else
-        return Color3.fromRGB(90, 160, 90)
-    end
-end
-
-local function pingColor(ping)
-    if ping <= 45 then
-        return Color3.fromRGB(90, 160, 90)
-    elseif ping <= 100 then
-        return Color3.fromRGB(220, 150, 60)
-    else
-        return Color3.fromRGB(200, 70, 70)
-    end
-end
-
 function Library.new(config)
     config = config or {}
     local self = setmetatable({}, Library)
@@ -213,25 +193,29 @@ function Library.new(config)
     self.Size = config.Size or UDim2.new(0, 620, 0, 380)
     self.Position = config.Position or UDim2.new(0.5, -310, 0.5, -190)
     self.BackgroundColor = config.BackgroundColor or Color3.fromRGB(37, 37, 37)
-    self.StrokeColor = config.StrokeColor or Color3.fromRGB(42, 42, 42)
+    self.StrokeColor = config.StrokeColor or Color3.fromRGB(50, 50, 50)
     self.StrokeThickness = config.StrokeThickness or 1
-    self.DividerColor = config.DividerColor or Color3.fromRGB(42, 42, 42)
+    self.DividerColor = config.DividerColor or Color3.fromRGB(50, 50, 50)
     self.DescriptionColor = config.DescriptionColor or Color3.fromRGB(140, 140, 140)
     self.TabColor = config.TabColor or Color3.fromRGB(42, 42, 42)
     self.TabHoverColor = config.TabHoverColor or Color3.fromRGB(55, 55, 55)
     self.TabActiveColor = config.TabActiveColor or Color3.fromRGB(75, 75, 75)
-    self.TabInactiveTextTransparency = config.TabInactiveTextTransparency or 0.4
+    self.TabInactiveTextTransparency = config.TabInactiveTextTransparency or 0.5
+    self.TabInactiveTextColor = config.TabInactiveTextColor or Color3.fromRGB(190, 190, 190)
+    self.TabActiveTextColor = config.TabActiveTextColor or Color3.fromRGB(255, 255, 255)
     self.CornerRadius = config.CornerRadius or UDim.new(0, 6)
     self.Draggable = config.Draggable ~= false
     self.TopBarHeight = config.TopBarHeight or 44
     self.SidebarWidth = config.SidebarWidth or 170
-    self.MinimizedSize = config.MinimizedSize or UDim2.new(0, 240, 0, 44)
-    self.NotificationWidth = config.NotificationWidth or 270
+    self.MinimizedSize = config.MinimizedSize or UDim2.new(0, 180, 0, 44)
+    self.NotificationWidth = config.NotificationWidth or 290
+    self.NotificationLimit = config.NotificationLimit or 3
     self.PlayerCardHeight = config.PlayerCardHeight or 60
 
     self._connections = {}
     self._tweens = {}
     self._destroyed = false
+    self._hidden = false
     self._cleanupCallbacks = {}
     self._tabs = {}
     self._activeTab = nil
@@ -497,7 +481,7 @@ function Library:_build()
         Position = UDim2.new(0, 14, 0, 0),
         BackgroundTransparency = 1,
         Text = "0 FPS",
-        TextColor3 = fpsColor(0),
+        TextColor3 = Color3.fromRGB(180, 180, 180),
         Font = Enum.Font.Gotham,
         TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -510,7 +494,7 @@ function Library:_build()
         Position = UDim2.new(0, 80, 0, 0),
         BackgroundTransparency = 1,
         Text = "0 ms",
-        TextColor3 = pingColor(0),
+        TextColor3 = Color3.fromRGB(180, 180, 180),
         Font = Enum.Font.Gotham,
         TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -649,6 +633,7 @@ function Library:_buildNotifications()
 
     make("UIPadding", {
         PaddingTop = UDim.new(0, 10),
+        PaddingBottom = UDim.new(0, 10),
         PaddingRight = UDim.new(0, 8),
         PaddingLeft = UDim.new(0, 8),
         Parent = self.NotifContainer,
@@ -668,6 +653,30 @@ function Library:ToggleMinimize()
         self:_restore()
     else
         self:_minimize()
+    end
+end
+
+function Library:Hide()
+    if self._hidden then return end
+    self._hidden = true
+    if self.ScreenGui then
+        self.ScreenGui.Enabled = false
+    end
+end
+
+function Library:Show()
+    if not self._hidden then return end
+    self._hidden = false
+    if self.ScreenGui then
+        self.ScreenGui.Enabled = true
+    end
+end
+
+function Library:ToggleVisibility()
+    if self._hidden then
+        self:Show()
+    else
+        self:Hide()
     end
 end
 
@@ -728,6 +737,19 @@ function Library:Notify(cfg)
     local hasDesc = desc ~= ""
     local fam = FONT_FAMILIES[self._currentFontFamily] or FONT_FAMILIES["Gotham"]
 
+    local existing = {}
+    for _, child in ipairs(self.NotifContainer:GetChildren()) do
+        if child:IsA("Frame") then
+            table.insert(existing, child)
+        end
+    end
+    while #existing >= self.NotificationLimit do
+        local oldest = table.remove(existing, 1)
+        if oldest then
+            pcall(function() oldest:Destroy() end)
+        end
+    end
+
     local card = make("Frame", {
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
@@ -754,15 +776,15 @@ function Library:Notify(cfg)
     make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
         SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, 3),
+        Padding = UDim.new(0, 4),
         Parent = card,
     })
 
     make("UIPadding", {
-        PaddingTop = UDim.new(0, 8),
-        PaddingBottom = UDim.new(0, 8),
-        PaddingLeft = UDim.new(0, 10),
-        PaddingRight = UDim.new(0, 10),
+        PaddingTop = UDim.new(0, 10),
+        PaddingBottom = UDim.new(0, 10),
+        PaddingLeft = UDim.new(0, 12),
+        PaddingRight = UDim.new(0, 12),
         Parent = card,
     })
 
@@ -773,7 +795,7 @@ function Library:Notify(cfg)
         Text = title,
         TextColor3 = Color3.fromRGB(230, 230, 230),
         Font = fam.Bold,
-        TextSize = 12,
+        TextSize = 13,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextWrapped = true,
         TextTransparency = 1,
@@ -792,7 +814,7 @@ function Library:Notify(cfg)
             Text = desc,
             TextColor3 = Color3.fromRGB(170, 170, 170),
             Font = fam.Regular,
-            TextSize = 10,
+            TextSize = 11,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextWrapped = true,
             TextTransparency = 1,
@@ -877,7 +899,6 @@ function Library:_startStatsUpdater()
             lastTime = now
             if self.FpsLabel then
                 self.FpsLabel.Text = self._fps .. " FPS"
-                self.FpsLabel.TextColor3 = fpsColor(self._fps)
             end
         end
     end))
@@ -891,7 +912,6 @@ function Library:_startStatsUpdater()
                 self._ping = math.floor(ping)
                 if self.PingLabel then
                     self.PingLabel.Text = self._ping .. " ms"
-                    self.PingLabel.TextColor3 = pingColor(self._ping)
                 end
             end
             task.wait(1)
@@ -982,7 +1002,7 @@ function Library:CreateTab(config)
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Text = tab.Name,
-        TextColor3 = Color3.fromRGB(200, 200, 200),
+        TextColor3 = self.TabInactiveTextColor,
         TextTransparency = self.TabInactiveTextTransparency,
         Font = Enum.Font.GothamMedium,
         TextSize = 13,
@@ -1970,7 +1990,7 @@ function Library:CreateTab(config)
         makeStroke(row, lib.DividerColor, 1)
 
         make("TextLabel", {
-            Size = UDim2.new(1, -120, 0, 18),
+            Size = UDim2.new(1, -50, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
             Text = displayName,
@@ -1984,7 +2004,7 @@ function Library:CreateTab(config)
 
         if hasDesc then
             make("TextLabel", {
-                Size = UDim2.new(1, -24, 0, 14),
+                Size = UDim2.new(1, -50, 0, 14),
                 Position = UDim2.new(0, 12, 0, 24),
                 BackgroundTransparency = 1,
                 Text = cfg.Description,
@@ -1999,14 +2019,15 @@ function Library:CreateTab(config)
         end
 
         local bindBtn = make("TextButton", {
-            Size = UDim2.new(0, 96, 0, 22),
-            Position = UDim2.new(1, -104, 0, hasDesc and 4 or 5),
+            Size = UDim2.new(0, 26, 0, 26),
+            Position = UDim2.new(1, -8, 0.5, 0),
+            AnchorPoint = Vector2.new(1, 0.5),
             BackgroundColor3 = Color3.fromRGB(60, 60, 60),
             BorderSizePixel = 0,
             Text = shortenKeyName(currentKey),
             TextColor3 = Color3.fromRGB(220, 220, 220),
             Font = Enum.Font.Gotham,
-            TextSize = 12,
+            TextSize = 9,
             AutoButtonColor = false,
             Active = true,
             ZIndex = 5,
@@ -2150,6 +2171,7 @@ function Library:_selectTab(tab)
             TweenService:Create(t._button, TweenInfo.new(0.12), {
                 BackgroundTransparency = 1,
                 TextTransparency = self.TabInactiveTextTransparency,
+                TextColor3 = self.TabInactiveTextColor,
             }):Play()
         end
     end
@@ -2162,6 +2184,7 @@ function Library:_selectTab(tab)
             BackgroundTransparency = 0,
             BackgroundColor3 = self.TabActiveColor,
             TextTransparency = 0,
+            TextColor3 = self.TabActiveTextColor,
         }):Play()
     end
 end
