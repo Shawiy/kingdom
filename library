@@ -113,6 +113,17 @@ local function makeStroke(parent, color, thickness)
     })
 end
 
+local function makeTextAdaptive(label, minSize)
+    local maxSize = label.TextSize
+    label.TextScaled = true
+    make("UITextSizeConstraint", {
+        MaxTextSize = maxSize,
+        MinTextSize = minSize or math.max(6, math.floor(maxSize * 0.6)),
+        Parent = label,
+    })
+    return label
+end
+
 local function pointOverButton(pos)
     local ok, objects = pcall(function()
         return UserInputService:GetGuiObjectsAtPosition(pos.X, pos.Y)
@@ -174,6 +185,7 @@ function Library.new(config)
     self._activeTab = nil
     self._settingsTab = nil
     self._userTabCount = 0
+    self._closeModal = nil
     self._minimized = false
     self._sizeTween = nil
     self._fps = 0
@@ -353,7 +365,7 @@ function Library:_build()
         self.CloseButton.TextColor3 = Color3.fromRGB(200, 200, 200)
     end))
     self:_track(self.CloseButton.MouseButton1Click:Connect(function()
-        self:Destroy()
+        self:_openCloseModal()
     end))
 
     self.Divider = make("Frame", {
@@ -438,7 +450,7 @@ function Library:_build()
         Parent = self.Main,
     })
 
-    self.FpsLabel = make("TextLabel", {
+    self.FpsLabel = makeTextAdaptive(make("TextLabel", {
         Size = UDim2.new(0, 60, 1, 0),
         Position = UDim2.new(0, 14, 0, 0),
         BackgroundTransparency = 1,
@@ -449,9 +461,9 @@ function Library:_build()
         TextXAlignment = Enum.TextXAlignment.Left,
         ZIndex = 6,
         Parent = self.MinimizedBar,
-    })
+    }), 8)
 
-    self.PingLabel = make("TextLabel", {
+    self.PingLabel = makeTextAdaptive(make("TextLabel", {
         Size = UDim2.new(0, 60, 1, 0),
         Position = UDim2.new(0, 80, 0, 0),
         BackgroundTransparency = 1,
@@ -462,7 +474,7 @@ function Library:_build()
         TextXAlignment = Enum.TextXAlignment.Left,
         ZIndex = 6,
         Parent = self.MinimizedBar,
-    })
+    }), 8)
 
     self.ExpandButton = make("TextButton", {
         Size = UDim2.new(0, 28, 0, 28),
@@ -661,7 +673,7 @@ function Library:_buildDefaultSettingsTab()
     settings:CreateSlider({
         Name = "Transparência",
         Min = 0,
-        Max = 80,
+        Max = 45,
         Default = 0,
         Suffix = "%",
         Callback = function(value)
@@ -673,7 +685,7 @@ function Library:_buildDefaultSettingsTab()
 end
 
 function Library:SetTransparency(percent)
-    self._baseTransparency = math.clamp((percent or 0) / 100, 0, 0.8)
+    self._baseTransparency = math.clamp((percent or 0) / 100, 0, 0.45)
     self:_applyTransparencyTo(self.Main)
 end
 
@@ -685,15 +697,21 @@ function Library:_applyTransparencyTo(root)
         return inst:IsA("TextButton") and inst.Parent == self.TabList
     end
 
-    local function process(desc)
-        if desc ~= self.Main then
-            if desc == self.Content or desc == self.TitleBar or desc == self.MinimizedBar
-                or desc == self.Sidebar or desc == self.TabList or desc == self.PlayerCard then
+    local function isSkippedContainer(inst)
+        return inst == self.Content or inst == self.TitleBar or inst == self.MinimizedBar
+            or inst == self.Sidebar or inst == self.TabList or inst == self.PlayerCard
+    end
+
+    local function process(desc, isRoot)
+        if not isRoot then
+            if isSkippedContainer(desc) or isTabButton(desc) then
                 return
             end
         end
 
-        if isTabButton(desc) then return end
+        local fillT = isRoot and base or math.clamp(base * 1.7, 0, 1)
+        local textT = isRoot and base or math.clamp(base * 1.25, 0, 1)
+        local strokeT = isRoot and base or math.clamp(base * 1.5, 0, 1)
 
         if desc:IsA("Frame") or desc:IsA("ScrollingFrame") or desc:IsA("TextButton")
             or desc:IsA("TextBox") or desc:IsA("ImageLabel") then
@@ -702,7 +720,7 @@ function Library:_applyTransparencyTo(root)
                     desc:SetAttribute("_BaseBGTransparency", desc.BackgroundTransparency)
                 end
                 local b = desc:GetAttribute("_BaseBGTransparency")
-                desc.BackgroundTransparency = math.clamp(b + base * (1 - b), 0, 1)
+                desc.BackgroundTransparency = math.clamp(b + fillT * (1 - b), 0, 1)
             end
         end
 
@@ -711,7 +729,7 @@ function Library:_applyTransparencyTo(root)
                 desc:SetAttribute("_BaseTextTransparency", desc.TextTransparency)
             end
             local b = desc:GetAttribute("_BaseTextTransparency")
-            desc.TextTransparency = math.clamp(b + base * (1 - b), 0, 1)
+            desc.TextTransparency = math.clamp(b + textT * (1 - b), 0, 1)
         end
 
         if desc:IsA("UIStroke") then
@@ -719,14 +737,164 @@ function Library:_applyTransparencyTo(root)
                 desc:SetAttribute("_BaseStrokeTransparency", desc.Transparency)
             end
             local b = desc:GetAttribute("_BaseStrokeTransparency")
-            desc.Transparency = math.clamp(b + base * (1 - b), 0, 1)
+            desc.Transparency = math.clamp(b + strokeT * (1 - b), 0, 1)
         end
     end
 
-    process(root)
+    process(root, true)
     for _, desc in ipairs(root:GetDescendants()) do
-        process(desc)
+        process(desc, false)
     end
+end
+
+function Library:_openCloseModal()
+    if self._closeModal or not self.ScreenGui then return end
+
+    local fam = FONT_FAMILIES[self._currentFontFamily] or FONT_FAMILIES["Gotham"]
+
+    local overlay = make("Frame", {
+        Name = "CloseModal",
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Active = true,
+        ZIndex = 200,
+        Parent = self.ScreenGui,
+    })
+    self._closeModal = overlay
+
+    local card = make("Frame", {
+        Size = UDim2.new(0, 340, 0, 160),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = self.BackgroundColor,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 201,
+        Parent = overlay,
+    })
+
+    make("UICorner", {
+        CornerRadius = UDim.new(0, 8),
+        Parent = card,
+    })
+
+    local cardStroke = make("UIStroke", {
+        Color = self.StrokeColor,
+        Thickness = 1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Transparency = 1,
+        Parent = card,
+    })
+
+    local msg = make("TextLabel", {
+        Size = UDim2.new(1, -32, 0, 84),
+        Position = UDim2.new(0, 16, 0, 16),
+        BackgroundTransparency = 1,
+        Text = "Você realmente deseja fechar o script?",
+        TextColor3 = Color3.fromRGB(230, 230, 230),
+        Font = fam.Medium,
+        TextSize = 15,
+        TextWrapped = true,
+        TextTransparency = 1,
+        ZIndex = 202,
+        Parent = card,
+    })
+    pcall(function() msg:SetAttribute("_OrigFont", "GothamMedium") end)
+    msg.TextScaled = true
+    make("UITextSizeConstraint", {
+        MaxTextSize = 15,
+        MinTextSize = 9,
+        Parent = msg,
+    })
+
+    local cancelBtn = make("TextButton", {
+        Name = "Cancel",
+        Size = UDim2.new(0, 140, 0, 30),
+        Position = UDim2.new(0, 16, 1, -44),
+        BackgroundColor3 = Color3.fromRGB(200, 200, 200),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "Cancelar",
+        TextColor3 = Color3.fromRGB(40, 40, 40),
+        Font = fam.Medium,
+        TextSize = 13,
+        AutoButtonColor = false,
+        Active = true,
+        TextTransparency = 1,
+        ZIndex = 202,
+        Parent = card,
+    })
+    pcall(function() cancelBtn:SetAttribute("_OrigFont", "GothamMedium") end)
+    make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = cancelBtn })
+    cancelBtn.TextScaled = true
+    make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 8, Parent = cancelBtn })
+
+    local confirmBtn = make("TextButton", {
+        Name = "Confirm",
+        Size = UDim2.new(0, 140, 0, 30),
+        Position = UDim2.new(1, -156, 1, -44),
+        BackgroundColor3 = Color3.fromRGB(190, 55, 55),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "Fechar",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Font = fam.Medium,
+        TextSize = 13,
+        AutoButtonColor = false,
+        Active = true,
+        TextTransparency = 1,
+        ZIndex = 202,
+        Parent = card,
+    })
+    pcall(function() confirmBtn:SetAttribute("_OrigFont", "GothamMedium") end)
+    make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = confirmBtn })
+    confirmBtn.TextScaled = true
+    make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 8, Parent = confirmBtn })
+
+    TweenService:Create(overlay, TweenInfo.new(0.15), { BackgroundTransparency = 0.55 }):Play()
+    TweenService:Create(card, TweenInfo.new(0.15), { BackgroundTransparency = 0 }):Play()
+    TweenService:Create(cardStroke, TweenInfo.new(0.15), { Transparency = 0 }):Play()
+    TweenService:Create(msg, TweenInfo.new(0.15), { TextTransparency = 0 }):Play()
+    TweenService:Create(cancelBtn, TweenInfo.new(0.15), { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+    TweenService:Create(confirmBtn, TweenInfo.new(0.15), { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+
+    self:_track(cancelBtn.MouseEnter:Connect(function()
+        TweenService:Create(cancelBtn, TweenInfo.new(0.1), { BackgroundColor3 = Color3.fromRGB(225, 225, 225) }):Play()
+    end))
+    self:_track(cancelBtn.MouseLeave:Connect(function()
+        TweenService:Create(cancelBtn, TweenInfo.new(0.1), { BackgroundColor3 = Color3.fromRGB(200, 200, 200) }):Play()
+    end))
+    self:_track(confirmBtn.MouseEnter:Connect(function()
+        TweenService:Create(confirmBtn, TweenInfo.new(0.1), { BackgroundColor3 = Color3.fromRGB(215, 70, 70) }):Play()
+    end))
+    self:_track(confirmBtn.MouseLeave:Connect(function()
+        TweenService:Create(confirmBtn, TweenInfo.new(0.1), { BackgroundColor3 = Color3.fromRGB(190, 55, 55) }):Play()
+    end))
+
+    local function closeModal()
+        if not overlay or not overlay.Parent then return end
+        self._closeModal = nil
+        TweenService:Create(overlay, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
+        TweenService:Create(card, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
+        TweenService:Create(cardStroke, TweenInfo.new(0.12), { Transparency = 1 }):Play()
+        TweenService:Create(msg, TweenInfo.new(0.12), { TextTransparency = 1 }):Play()
+        TweenService:Create(cancelBtn, TweenInfo.new(0.12), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+        TweenService:Create(confirmBtn, TweenInfo.new(0.12), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+        task.delay(0.15, function()
+            if overlay and overlay.Parent then
+                overlay:Destroy()
+            end
+        end)
+    end
+
+    self:_track(cancelBtn.MouseButton1Click:Connect(function()
+        closeModal()
+    end))
+    self:_track(confirmBtn.MouseButton1Click:Connect(function()
+        self:Destroy()
+    end))
 end
 
 function Library:Minimize()
@@ -1109,6 +1277,8 @@ function Library:CreateTab(config, isSettings)
         button.LayoutOrder = self._userTabCount
     end
 
+    makeTextAdaptive(button, 8)
+
     make("UICorner", {
         CornerRadius = UDim.new(0, 4),
         Parent = button,
@@ -1227,7 +1397,7 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(btn, lib.DividerColor, 1)
 
-        make("TextLabel", {
+        local titleLabel = makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(1, -24, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
@@ -1238,7 +1408,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = btn,
-        })
+        }), 8)
 
         if hasDesc then
             make("TextLabel", {
@@ -1299,7 +1469,7 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(row, lib.DividerColor, 1)
 
-        make("TextLabel", {
+        makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(1, -56, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
@@ -1310,7 +1480,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 8)
 
         if hasDesc then
             make("TextLabel", {
@@ -1412,7 +1582,7 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(row, lib.DividerColor, 1)
 
-        local displayLabel = make("TextLabel", {
+        local displayLabel = makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(1, -40, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
@@ -1424,7 +1594,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 8)
 
         if hasDesc then
             make("TextLabel", {
@@ -1521,7 +1691,7 @@ function Library:CreateTab(config, isSettings)
         end
 
         for i, opt in ipairs(options) do
-            local optBtn = make("TextButton", {
+            local optBtn = makeTextAdaptive(make("TextButton", {
                 Size = UDim2.new(1, 0, 0, 28),
                 BackgroundColor3 = Color3.fromRGB(44, 44, 44),
                 BorderSizePixel = 0,
@@ -1534,7 +1704,7 @@ function Library:CreateTab(config, isSettings)
                 LayoutOrder = i,
                 ZIndex = 6,
                 Parent = listFrame,
-            })
+            }), 7)
 
             lib:_track(optBtn.MouseEnter:Connect(function()
                 optBtn.BackgroundColor3 = Color3.fromRGB(58, 58, 58)
@@ -1587,7 +1757,7 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(row, lib.DividerColor, 1)
 
-        local displayLabel = make("TextLabel", {
+        local displayLabel = makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(1, -40, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
@@ -1599,7 +1769,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 8)
 
         if hasDesc then
             make("TextLabel", {
@@ -1748,7 +1918,7 @@ function Library:CreateTab(config, isSettings)
                 Parent = check,
             })
 
-            make("TextLabel", {
+            makeTextAdaptive(make("TextLabel", {
                 Size = UDim2.new(1, -40, 1, 0),
                 Position = UDim2.new(0, 32, 0, 0),
                 BackgroundTransparency = 1,
@@ -1759,7 +1929,7 @@ function Library:CreateTab(config, isSettings)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 ZIndex = 7,
                 Parent = optBtn,
-            })
+            }), 7)
 
             lib:_track(optBtn.MouseEnter:Connect(function()
                 optBtn.BackgroundColor3 = Color3.fromRGB(58, 58, 58)
@@ -1815,7 +1985,7 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(row, lib.DividerColor, 1)
 
-        make("TextLabel", {
+        makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(1, -50, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
@@ -1826,7 +1996,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 8)
 
         local box = make("TextBox", {
             Size = UDim2.new(0, 26, 0, 26),
@@ -1909,7 +2079,7 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(row, lib.DividerColor, 1)
 
-        make("TextLabel", {
+        makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(0, 90, 1, 0),
             Position = UDim2.new(0, 12, 0, 0),
             BackgroundTransparency = 1,
@@ -1920,9 +2090,9 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 8)
 
-        local valueLabel = make("TextLabel", {
+        local valueLabel = makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(0, 42, 1, 0),
             Position = UDim2.new(1, -50, 0, 0),
             BackgroundTransparency = 1,
@@ -1933,7 +2103,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Right,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 7)
 
         local track = make("Frame", {
             Size = UDim2.new(1, -164, 0, 5),
@@ -2086,7 +2256,7 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(row, lib.DividerColor, 1)
 
-        make("TextLabel", {
+        makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(1, -50, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
@@ -2097,7 +2267,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 8)
 
         if hasDesc then
             make("TextLabel", {
@@ -2115,7 +2285,7 @@ function Library:CreateTab(config, isSettings)
             })
         end
 
-        local bindBtn = make("TextButton", {
+        local bindBtn = makeTextAdaptive(make("TextButton", {
             Size = UDim2.new(0, 26, 0, 26),
             Position = UDim2.new(1, -8, 0.5, 0),
             AnchorPoint = Vector2.new(1, 0.5),
@@ -2129,7 +2299,7 @@ function Library:CreateTab(config, isSettings)
             Active = true,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 5)
 
         make("UICorner", {
             CornerRadius = UDim.new(0, 4),
@@ -2212,7 +2382,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("TextLabel", {
+        makeTextAdaptive(make("TextLabel", {
             Size = UDim2.new(0, 120, 1, 0),
             Position = UDim2.new(0.5, 0, 0, 0),
             AnchorPoint = Vector2.new(0.5, 0),
@@ -2224,7 +2394,7 @@ function Library:CreateTab(config, isSettings)
             TextXAlignment = Enum.TextXAlignment.Center,
             ZIndex = 5,
             Parent = row,
-        })
+        }), 7)
 
         make("Frame", {
             Size = UDim2.new(0.4, 0, 0, 1),
@@ -2337,6 +2507,7 @@ function Library:Destroy()
         pcall(function() self.ScreenGui:Destroy() end)
         self.ScreenGui = nil
     end
+    self._closeModal = nil
 end
 
 Library.Icons = {
