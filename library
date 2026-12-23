@@ -172,6 +172,8 @@ function Library.new(config)
     self._cleanupCallbacks = {}
     self._tabs = {}
     self._activeTab = nil
+    self._settingsTab = nil
+    self._userTabCount = 0
     self._minimized = false
     self._sizeTween = nil
     self._fps = 0
@@ -186,6 +188,11 @@ function Library.new(config)
     end
     self:_startStatsUpdater()
     self:_buildDefaultSettingsTab()
+    task.defer(function()
+        if not self._destroyed and not self._activeTab and self._settingsTab then
+            self:_selectTab(self._settingsTab)
+        end
+    end)
     self:_animateIn()
 
     return self
@@ -371,7 +378,7 @@ function Library:_build()
 
     make("Frame", {
         Name = "SidebarDivider",
-        Size = UDim2.new(0, 1, 1, -20),
+        Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, 0, 0, 0),
         BackgroundColor3 = self.DividerColor,
         BorderSizePixel = 0,
@@ -598,7 +605,7 @@ end
 function Library:_buildDefaultSettingsTab()
     local settings = self:CreateTab({
         Name = "Configurações",
-    })
+    }, true)
 
     settings:CreateDivider({
         Name = "Geral",
@@ -672,43 +679,53 @@ end
 
 function Library:_applyTransparencyTo(root)
     local base = self._baseTransparency
-    if not root then return end
+    if not root or base == nil then return end
 
-    for _, desc in ipairs(root:GetDescendants()) do
-        if desc:IsA("Frame") or desc:IsA("ScrollingFrame") or desc:IsA("TextButton") or desc:IsA("TextBox") or desc:IsA("ImageLabel") then
-            if desc ~= self.Content and desc ~= self.TitleBar and desc ~= self.MinimizedBar and desc ~= self.Sidebar and desc ~= self.TabList and desc ~= self.PlayerCard then
-                local current = desc.BackgroundTransparency
-                if current < 1 and not desc:GetAttribute("_BaseBGTransparency") then
-                    desc:SetAttribute("_BaseBGTransparency", current)
+    local function isTabButton(inst)
+        return inst:IsA("TextButton") and inst.Parent == self.TabList
+    end
+
+    local function process(desc)
+        if desc ~= self.Main then
+            if desc == self.Content or desc == self.TitleBar or desc == self.MinimizedBar
+                or desc == self.Sidebar or desc == self.TabList or desc == self.PlayerCard then
+                return
+            end
+        end
+
+        if isTabButton(desc) then return end
+
+        if desc:IsA("Frame") or desc:IsA("ScrollingFrame") or desc:IsA("TextButton")
+            or desc:IsA("TextBox") or desc:IsA("ImageLabel") then
+            if desc.BackgroundTransparency < 1 then
+                if desc:GetAttribute("_BaseBGTransparency") == nil then
+                    desc:SetAttribute("_BaseBGTransparency", desc.BackgroundTransparency)
                 end
-                local baseBG = desc:GetAttribute("_BaseBGTransparency")
-                if baseBG then
-                    desc.BackgroundTransparency = math.clamp(baseBG + base * (1 - baseBG), 0, 1)
-                end
+                local b = desc:GetAttribute("_BaseBGTransparency")
+                desc.BackgroundTransparency = math.clamp(b + base * (1 - b), 0, 1)
             end
         end
 
         if desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
-            local current = desc.TextTransparency
-            if not desc:GetAttribute("_BaseTextTransparency") then
-                desc:SetAttribute("_BaseTextTransparency", current)
+            if desc:GetAttribute("_BaseTextTransparency") == nil then
+                desc:SetAttribute("_BaseTextTransparency", desc.TextTransparency)
             end
-            local baseText = desc:GetAttribute("_BaseTextTransparency")
-            if baseText then
-                desc.TextTransparency = math.clamp(baseText + base * (1 - baseText), 0, 1)
-            end
+            local b = desc:GetAttribute("_BaseTextTransparency")
+            desc.TextTransparency = math.clamp(b + base * (1 - b), 0, 1)
         end
 
         if desc:IsA("UIStroke") then
-            local current = desc.Transparency
-            if not desc:GetAttribute("_BaseStrokeTransparency") then
-                desc:SetAttribute("_BaseStrokeTransparency", current)
+            if desc:GetAttribute("_BaseStrokeTransparency") == nil then
+                desc:SetAttribute("_BaseStrokeTransparency", desc.Transparency)
             end
-            local baseStroke = desc:GetAttribute("_BaseStrokeTransparency")
-            if baseStroke then
-                desc.Transparency = math.clamp(baseStroke + base * (1 - baseStroke), 0, 1)
-            end
+            local b = desc:GetAttribute("_BaseStrokeTransparency")
+            desc.Transparency = math.clamp(b + base * (1 - b), 0, 1)
         end
+    end
+
+    process(root)
+    for _, desc in ipairs(root:GetDescendants()) do
+        process(desc)
     end
 end
 
@@ -1061,7 +1078,7 @@ function Library:_animateIn()
     table.insert(self._tweens, tween)
 end
 
-function Library:CreateTab(config)
+function Library:CreateTab(config, isSettings)
     config = config or {}
     local tab = {}
     tab.Name = config.Name or "Tab"
@@ -1084,6 +1101,13 @@ function Library:CreateTab(config)
         ZIndex = 4,
         Parent = self.TabList,
     })
+
+    if isSettings then
+        button.LayoutOrder = 100000
+    else
+        self._userTabCount = self._userTabCount + 1
+        button.LayoutOrder = self._userTabCount
+    end
 
     make("UICorner", {
         CornerRadius = UDim.new(0, 4),
@@ -1177,12 +1201,12 @@ function Library:CreateTab(config)
     function tab:CreateButton(cfg)
         cfg = cfg or {}
         local lib = self._library
-        local displayText = cfg.Text or cfg.Name or "Button"
+        local displayText = cfg.Title or cfg.Text or cfg.Name or "Button"
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
         local height = hasDesc and 46 or 32
 
         local btn = make("TextButton", {
-            Name = cfg.Name or "Button",
+            Name = cfg.Name or displayText,
             Size = UDim2.new(1, 0, 0, height),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -1255,12 +1279,12 @@ function Library:CreateTab(config)
         cfg = cfg or {}
         local lib = self._library
         local state = cfg.Default == true
-        local displayName = cfg.Name or "Toggle"
+        local displayName = cfg.Title or cfg.Text or cfg.Name or "Toggle"
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
         local height = hasDesc and 46 or 32
 
         local row = make("Frame", {
-            Name = displayName,
+            Name = cfg.Name or displayName,
             Size = UDim2.new(1, 0, 0, height),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -1367,12 +1391,12 @@ function Library:CreateTab(config)
         local options = cfg.Options or {}
         local selected = cfg.Default or options[1] or ""
         local open = false
-        local displayName = cfg.Name or "Dropdown"
+        local displayName = cfg.Title or cfg.Text or cfg.Name or "Dropdown"
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
         local headerHeight = hasDesc and 46 or 32
 
         local row = make("Frame", {
-            Name = displayName,
+            Name = cfg.Name or displayName,
             Size = UDim2.new(1, 0, 0, headerHeight),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -1542,12 +1566,12 @@ function Library:CreateTab(config)
             end
         end
         local open = false
-        local displayName = cfg.Name or "Multi-Dropdown"
+        local displayName = cfg.Title or cfg.Text or cfg.Name or "Multi-Dropdown"
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
         local headerHeight = hasDesc and 46 or 32
 
         local row = make("Frame", {
-            Name = displayName,
+            Name = cfg.Name or displayName,
             Size = UDim2.new(1, 0, 0, headerHeight),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -1769,14 +1793,14 @@ function Library:CreateTab(config)
     function tab:CreateInput(cfg)
         cfg = cfg or {}
         local lib = self._library
-        local displayName = cfg.Name or "Input"
+        local displayName = cfg.Title or cfg.Text or cfg.Name or "Input"
         local placeholder = cfg.Placeholder or ""
         local initial = cfg.Default or ""
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
         local height = hasDesc and 46 or 32
 
         local row = make("Frame", {
-            Name = displayName,
+            Name = cfg.Name or displayName,
             Size = UDim2.new(1, 0, 0, height),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -1864,58 +1888,58 @@ function Library:CreateTab(config)
         local min = cfg.Min or 0
         local max = cfg.Max or 100
         local value = cfg.Default or min
-        local displayName = cfg.Name or "Slider"
+        local displayName = cfg.Title or cfg.Text or cfg.Name or "Slider"
         local suffix = cfg.Suffix or ""
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
-        local height = 44
+        local height = hasDesc and 46 or 34
 
         local row = make("Frame", {
-            Name = displayName,
+            Name = cfg.Name or displayName,
             Size = UDim2.new(1, 0, 0, height),
-            BackgroundColor3 = Color3.fromRGB(42, 42, 42),
+            BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
             ZIndex = 4,
             Parent = scroll,
         })
 
         make("UICorner", {
-            CornerRadius = UDim.new(1, 0),
+            CornerRadius = UDim.new(0, 4),
             Parent = row,
         })
 
         makeStroke(row, lib.DividerColor, 1)
 
         make("TextLabel", {
-            Size = UDim2.new(0, 110, 1, 0),
-            Position = UDim2.new(0, 18, 0, 0),
+            Size = UDim2.new(0, 90, 1, 0),
+            Position = UDim2.new(0, 12, 0, 0),
             BackgroundTransparency = 1,
             Text = displayName,
-            TextColor3 = Color3.fromRGB(235, 235, 235),
-            Font = Enum.Font.GothamBold,
-            TextSize = 14,
+            TextColor3 = Color3.fromRGB(220, 220, 220),
+            Font = Enum.Font.GothamMedium,
+            TextSize = 13,
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 5,
             Parent = row,
         })
 
         local valueLabel = make("TextLabel", {
-            Size = UDim2.new(0, 44, 1, 0),
+            Size = UDim2.new(0, 42, 1, 0),
             Position = UDim2.new(1, -50, 0, 0),
             BackgroundTransparency = 1,
             Text = tostring(value) .. suffix,
             TextColor3 = Color3.fromRGB(200, 200, 200),
             Font = Enum.Font.Gotham,
-            TextSize = 11,
+            TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Right,
             ZIndex = 5,
             Parent = row,
         })
 
         local track = make("Frame", {
-            Size = UDim2.new(1, -185, 0, 6),
-            Position = UDim2.new(0, 125, 0.5, 0),
+            Size = UDim2.new(1, -164, 0, 5),
+            Position = UDim2.new(0, 106, 0.5, 0),
             AnchorPoint = Vector2.new(0, 0.5),
-            BackgroundColor3 = Color3.fromRGB(55, 55, 55),
+            BackgroundColor3 = Color3.fromRGB(60, 60, 60),
             BorderSizePixel = 0,
             Active = true,
             ZIndex = 5,
@@ -1941,7 +1965,7 @@ function Library:CreateTab(config)
         })
 
         local knob = make("Frame", {
-            Size = UDim2.new(0, 18, 0, 18),
+            Size = UDim2.new(0, 14, 0, 14),
             Position = UDim2.new((value - min) / math.max(1, max - min), 0, 0.5, 0),
             AnchorPoint = Vector2.new(0.5, 0.5),
             BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -1957,8 +1981,8 @@ function Library:CreateTab(config)
 
         if hasDesc then
             make("TextLabel", {
-                Size = UDim2.new(0, 110, 0, 12),
-                Position = UDim2.new(0, 18, 1, -14),
+                Size = UDim2.new(0, 100, 0, 12),
+                Position = UDim2.new(0, 12, 1, -14),
                 BackgroundTransparency = 1,
                 Text = cfg.Description,
                 TextColor3 = lib.DescriptionColor,
@@ -2023,20 +2047,31 @@ function Library:CreateTab(config)
             end
         end))
 
+        lib:_track(row.MouseEnter:Connect(function()
+            TweenService:Create(row, TweenInfo.new(0.12), {
+                BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+            }):Play()
+        end))
+        lib:_track(row.MouseLeave:Connect(function()
+            TweenService:Create(row, TweenInfo.new(0.12), {
+                BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+            }):Play()
+        end))
+
         return row
     end
 
     function tab:CreateBind(cfg)
         cfg = cfg or {}
         local lib = self._library
-        local displayName = cfg.Name or "Bind"
+        local displayName = cfg.Title or cfg.Text or cfg.Name or "Bind"
         local currentKey = cfg.Default
         local listening = false
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
         local height = hasDesc and 46 or 32
 
         local row = make("Frame", {
-            Name = displayName,
+            Name = cfg.Name or displayName,
             Size = UDim2.new(1, 0, 0, height),
             BackgroundColor3 = Color3.fromRGB(50, 50, 50),
             BorderSizePixel = 0,
@@ -2217,7 +2252,7 @@ function Library:CreateTab(config)
 
     self._tabs[tab.Name] = tab
 
-    if not self._activeTab then
+    if not isSettings and not self._activeTab then
         self:_selectTab(tab)
     end
 
