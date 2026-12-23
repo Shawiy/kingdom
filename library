@@ -28,46 +28,14 @@ local function shortenKeyName(keyCode)
 end
 
 local FONT_FAMILIES = {
-    ["Gotham"] = {
-        Regular = Enum.Font.Gotham,
-        Medium = Enum.Font.GothamMedium,
-        Bold = Enum.Font.GothamBold,
-    },
-    ["Arial"] = {
-        Regular = Enum.Font.Arial,
-        Medium = Enum.Font.Arial,
-        Bold = Enum.Font.ArialBold,
-    },
-    ["Source Sans"] = {
-        Regular = Enum.Font.SourceSans,
-        Medium = Enum.Font.SourceSansSemibold,
-        Bold = Enum.Font.SourceSansBold,
-    },
-    ["Ubuntu"] = {
-        Regular = Enum.Font.Ubuntu,
-        Medium = Enum.Font.Ubuntu,
-        Bold = Enum.Font.Ubuntu,
-    },
-    ["Code"] = {
-        Regular = Enum.Font.Code,
-        Medium = Enum.Font.Code,
-        Bold = Enum.Font.Code,
-    },
-    ["Jura"] = {
-        Regular = Enum.Font.Jura,
-        Medium = Enum.Font.Jura,
-        Bold = Enum.Font.Jura,
-    },
-    ["Nunito"] = {
-        Regular = Enum.Font.Nunito,
-        Medium = Enum.Font.Nunito,
-        Bold = Enum.Font.Nunito,
-    },
-    ["Roboto"] = {
-        Regular = Enum.Font.Roboto,
-        Medium = Enum.Font.Roboto,
-        Bold = Enum.Font.Roboto,
-    },
+    ["Gotham"] = { Regular = Enum.Font.Gotham, Medium = Enum.Font.GothamMedium, Bold = Enum.Font.GothamBold },
+    ["Arial"] = { Regular = Enum.Font.Arial, Medium = Enum.Font.Arial, Bold = Enum.Font.ArialBold },
+    ["Source Sans"] = { Regular = Enum.Font.SourceSans, Medium = Enum.Font.SourceSansSemibold, Bold = Enum.Font.SourceSansBold },
+    ["Ubuntu"] = { Regular = Enum.Font.Ubuntu, Medium = Enum.Font.Ubuntu, Bold = Enum.Font.Ubuntu },
+    ["Code"] = { Regular = Enum.Font.Code, Medium = Enum.Font.Code, Bold = Enum.Font.Code },
+    ["Jura"] = { Regular = Enum.Font.Jura, Medium = Enum.Font.Jura, Bold = Enum.Font.Jura },
+    ["Nunito"] = { Regular = Enum.Font.Nunito, Medium = Enum.Font.Nunito, Bold = Enum.Font.Nunito },
+    ["Roboto"] = { Regular = Enum.Font.Roboto, Medium = Enum.Font.Roboto, Bold = Enum.Font.Roboto },
 }
 
 local FONT_STYLE = {
@@ -244,11 +212,7 @@ function Library:_build()
         Parent = self.ScreenGui,
     })
 
-    make("UICorner", {
-        CornerRadius = self.CornerRadius,
-        Parent = self.Main,
-    })
-
+    make("UICorner", { CornerRadius = self.CornerRadius, Parent = self.Main })
     makeStroke(self.Main, self.StrokeColor, self.StrokeThickness)
 
     self.TitleBar = make("Frame", {
@@ -289,11 +253,7 @@ function Library:_build()
             Parent = self.TitleBar,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = self.Badge,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = self.Badge })
         make("UIPadding", {
             PaddingLeft = UDim.new(0, 6),
             PaddingRight = UDim.new(0, 6),
@@ -582,10 +542,7 @@ function Library:_buildPlayerCard()
         Parent = self.PlayerCard,
     })
 
-    make("UICorner", {
-        CornerRadius = UDim.new(1, 0),
-        Parent = self.Avatar,
-    })
+    make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = self.Avatar })
 
     self.DisplayName = make("TextLabel", {
         Name = "DisplayName",
@@ -648,13 +605,9 @@ function Library:_buildNotifications()
 end
 
 function Library:_buildDefaultSettingsTab()
-    local settings = self:CreateTab({
-        Name = "Configurações",
-    }, true)
+    local settings = self:CreateTab({ Name = "Configurações" }, true)
 
-    settings:CreateDivider({
-        Name = "Geral",
-    })
+    settings:CreateDivider({ Name = "Geral" })
 
     settings:CreateButton({
         Name = "Discord Invite",
@@ -665,10 +618,7 @@ function Library:_buildDefaultSettingsTab()
             elseif toclipboard then
                 pcall(toclipboard, link)
             end
-            self:Notify({
-                Title = "Link copiado",
-                Description = link,
-            })
+            self:Notify({ Title = "Link copiado", Description = link })
         end,
     })
 
@@ -699,9 +649,7 @@ function Library:_buildDefaultSettingsTab()
         end,
     })
 
-    settings:CreateDivider({
-        Name = "Interface",
-    })
+    settings:CreateDivider({ Name = "Interface" })
 
     settings:CreateSlider({
         Name = "Transparência",
@@ -827,10 +775,7 @@ function Library:_openCloseModal()
         Parent = overlay,
     })
 
-    make("UICorner", {
-        CornerRadius = UDim.new(0, 8),
-        Parent = card,
-    })
+    make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = card })
 
     local cardStroke = make("UIStroke", {
         Color = self.StrokeColor,
@@ -1110,10 +1055,7 @@ function Library:Notify(cfg)
         Parent = self.NotifContainer,
     })
 
-    make("UICorner", {
-        CornerRadius = UDim.new(0, 6),
-        Parent = card,
-    })
+    make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = card })
 
     local stroke = make("UIStroke", {
         Color = self.StrokeColor,
@@ -1381,12 +1323,7 @@ function Library:CreateTab(config, isSettings)
     end
 
     makeTextAdaptive(button, 8)
-
-    make("UICorner", {
-        CornerRadius = UDim.new(0, 4),
-        Parent = button,
-    })
-
+    make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = button })
     make("UIGradient", {
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.fromRGB(160, 160, 160)),
@@ -1396,11 +1333,7 @@ function Library:CreateTab(config, isSettings)
         Rotation = 0,
         Parent = button,
     })
-
-    make("UIPadding", {
-        PaddingLeft = UDim.new(0, 10),
-        Parent = button,
-    })
+    make("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = button })
 
     local page = make("Frame", {
         Name = "Page_" .. tab.Name,
@@ -1494,11 +1427,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = btn,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = btn })
         makeStroke(btn, lib.DividerColor, 1)
 
         makeTextAdaptive(make("TextLabel", {
@@ -1579,11 +1508,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = row,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = row })
         makeStroke(row, lib.DividerColor, 1)
 
         makeTextAdaptive(make("TextLabel", {
@@ -1624,10 +1549,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(1, 0),
-            Parent = switch,
-        })
+        make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = switch })
 
         local knob = make("Frame", {
             Size = UDim2.new(0, 14, 0, 14),
@@ -1638,10 +1560,7 @@ function Library:CreateTab(config, isSettings)
             Parent = switch,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(1, 0),
-            Parent = knob,
-        })
+        make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = knob })
 
         local hit = make("TextButton", {
             Size = UDim2.new(1, 0, 1, 0),
@@ -1692,11 +1611,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = row,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = row })
         makeStroke(row, lib.DividerColor, 1)
 
         local displayLabel = makeTextAdaptive(make("TextLabel", {
@@ -1762,17 +1677,12 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = listFrame,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = listFrame })
         make("UIListLayout", {
             FillDirection = Enum.FillDirection.Vertical,
             SortOrder = Enum.SortOrder.LayoutOrder,
             Parent = listFrame,
         })
-
         make("UIPadding", {
             PaddingTop = UDim.new(0, 4),
             PaddingBottom = UDim.new(0, 4),
@@ -1867,11 +1777,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = row,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = row })
         makeStroke(row, lib.DividerColor, 1)
 
         local displayLabel = makeTextAdaptive(make("TextLabel", {
@@ -1937,17 +1843,12 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = listFrame,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = listFrame })
         make("UIListLayout", {
             FillDirection = Enum.FillDirection.Vertical,
             SortOrder = Enum.SortOrder.LayoutOrder,
             Parent = listFrame,
         })
-
         make("UIPadding", {
             PaddingTop = UDim.new(0, 4),
             PaddingBottom = UDim.new(0, 4),
@@ -2019,10 +1920,7 @@ function Library:CreateTab(config, isSettings)
                 Parent = optBtn,
             })
 
-            make("UICorner", {
-                CornerRadius = UDim.new(0, 3),
-                Parent = check,
-            })
+            make("UICorner", { CornerRadius = UDim.new(0, 3), Parent = check })
 
             local checkMark = make("TextLabel", {
                 Size = UDim2.new(1, 0, 1, 0),
@@ -2095,11 +1993,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = row,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = row })
         makeStroke(row, lib.DividerColor, 1)
 
         makeTextAdaptive(make("TextLabel", {
@@ -2133,11 +2027,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = box,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = box })
         make("UIPadding", {
             PaddingLeft = UDim.new(0, 3),
             PaddingRight = UDim.new(0, 3),
@@ -2189,11 +2079,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = row,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = row })
         makeStroke(row, lib.DividerColor, 1)
 
         local labelY = hasDesc and 4 or 9
@@ -2235,10 +2121,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(1, 0),
-            Parent = track,
-        })
+        make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = track })
 
         local fill = make("Frame", {
             Size = UDim2.new((value - min) / math.max(1, max - min), 0, 1, 0),
@@ -2248,10 +2131,7 @@ function Library:CreateTab(config, isSettings)
             Parent = track,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(1, 0),
-            Parent = fill,
-        })
+        make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = fill })
 
         local knob = make("Frame", {
             Size = UDim2.new(0, 16, 0, 16),
@@ -2263,10 +2143,7 @@ function Library:CreateTab(config, isSettings)
             Parent = track,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(1, 0),
-            Parent = knob,
-        })
+        make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = knob })
 
         if hasDesc then
             make("TextLabel", {
@@ -2369,11 +2246,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = row,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = row })
         makeStroke(row, lib.DividerColor, 1)
 
         makeTextAdaptive(make("TextLabel", {
@@ -2421,11 +2294,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         }), 5)
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = bindBtn,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = bindBtn })
         makeStroke(bindBtn, lib.DividerColor, 1)
 
         pcall(function()
@@ -2549,11 +2418,7 @@ function Library:CreateTab(config, isSettings)
             Parent = scroll,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = row,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = row })
         makeStroke(row, lib.DividerColor, 1)
 
         local displayLabel = makeTextAdaptive(make("TextLabel", {
@@ -2594,11 +2459,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = preview,
-        })
-
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = preview })
         makeStroke(preview, lib.DividerColor, 1)
 
         local arrow = make("TextLabel", {
@@ -2633,10 +2494,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = panel,
-        })
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = panel })
 
         local bar = make("Frame", {
             Size = UDim2.new(1, -12, 0, 20),
@@ -2647,10 +2505,7 @@ function Library:CreateTab(config, isSettings)
             Parent = panel,
         })
 
-        make("UICorner", {
-            CornerRadius = UDim.new(0, 4),
-            Parent = bar,
-        })
+        make("UICorner", { CornerRadius = UDim.new(0, 4), Parent = bar })
 
         local r = math.floor(currentColor.R * 255 + 0.5)
         local g = math.floor(currentColor.G * 255 + 0.5)
@@ -2699,10 +2554,7 @@ function Library:CreateTab(config, isSettings)
                 Parent = holder,
             })
 
-            make("UICorner", {
-                CornerRadius = UDim.new(1, 0),
-                Parent = track,
-            })
+            make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = track })
 
             local fill = make("Frame", {
                 Size = UDim2.new(initialValue / 255, 0, 1, 0),
@@ -2712,10 +2564,7 @@ function Library:CreateTab(config, isSettings)
                 Parent = track,
             })
 
-            make("UICorner", {
-                CornerRadius = UDim.new(1, 0),
-                Parent = fill,
-            })
+            make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = fill })
 
             local knob = make("Frame", {
                 Size = UDim2.new(0, 10, 0, 10),
@@ -2727,10 +2576,7 @@ function Library:CreateTab(config, isSettings)
                 Parent = track,
             })
 
-            make("UICorner", {
-                CornerRadius = UDim.new(1, 0),
-                Parent = knob,
-            })
+            make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = knob })
 
             local valLabel = make("TextLabel", {
                 Size = UDim2.new(0, 26, 1, 0),
@@ -2921,4 +2767,13 @@ function Library:Destroy()
 
     if self.ScreenGui then
         pcall(function() self.ScreenGui:Destroy() end)
-        self.Screen
+        self.ScreenGui = nil
+    end
+    self._closeModal = nil
+end
+
+Library.Icons = {
+    Close = "rbxassetid://10747384394",
+}
+
+return Library
