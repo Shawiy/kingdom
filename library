@@ -189,6 +189,10 @@ function Library.new(config)
     self._userTabCount = 0
     self._closeModal = nil
     self._minimized = false
+    self._maximized = false
+    self._minWasMaximized = false
+    self._savedSize = nil
+    self._savedPosition = nil
     self._sizeTween = nil
     self._fps = 0
     self._ping = 0
@@ -319,7 +323,7 @@ function Library:_build()
     self.MinimizeButton = make("TextButton", {
         Name = "Minimize",
         Size = UDim2.new(0, 32, 0, 32),
-        Position = UDim2.new(1, -80, 0.5, -16),
+        Position = UDim2.new(1, -118, 0.5, -16),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Text = "−",
@@ -341,6 +345,33 @@ function Library:_build()
     end))
     self:_track(self.MinimizeButton.MouseButton1Click:Connect(function()
         self:_minimize()
+    end))
+
+    self.MaximizeButton = makeTextAdaptive(make("TextButton", {
+        Name = "Maximize",
+        Size = UDim2.new(0, 32, 0, 32),
+        Position = UDim2.new(1, -80, 0.5, -16),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "▢",
+        TextColor3 = Color3.fromRGB(200, 200, 200),
+        Font = Enum.Font.GothamBold,
+        TextSize = 16,
+        AutoButtonColor = false,
+        Selectable = false,
+        Active = true,
+        ZIndex = 4,
+        Parent = self.TitleBar,
+    }), 10)
+
+    self:_track(self.MaximizeButton.MouseEnter:Connect(function()
+        self.MaximizeButton.TextColor3 = Color3.fromRGB(140, 140, 140)
+    end))
+    self:_track(self.MaximizeButton.MouseLeave:Connect(function()
+        self.MaximizeButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+    end))
+    self:_track(self.MaximizeButton.MouseButton1Click:Connect(function()
+        self:_toggleMaximize()
     end))
 
     self.CloseButton = make("TextButton", {
@@ -918,6 +949,47 @@ function Library:_openCloseModal()
     end))
 end
 
+function Library:_toggleMaximize()
+    if self._minimized then return end
+
+    if self._sizeTween then
+        self._sizeTween:Cancel()
+        self._sizeTween = nil
+    end
+
+    if not self._maximized then
+        self._savedSize = self.Main.Size
+        self._savedPosition = self.Main.Position
+        self._maximized = true
+        self.MaximizeButton.Text = "▣"
+        local tween = TweenService:Create(
+            self.Main,
+            TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            {
+                Size = UDim2.new(1, 0, 1, 0),
+                Position = UDim2.new(0, 0, 0, 0),
+            }
+        )
+        self._sizeTween = tween
+        tween:Play()
+    else
+        self._maximized = false
+        self.MaximizeButton.Text = "▢"
+        local targetSize = self._savedSize or self.Size
+        local targetPos = self._savedPosition or self.Position
+        local tween = TweenService:Create(
+            self.Main,
+            TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            {
+                Size = targetSize,
+                Position = targetPos,
+            }
+        )
+        self._sizeTween = tween
+        tween:Play()
+    end
+end
+
 function Library:Minimize()
     self:_minimize()
 end
@@ -1133,6 +1205,7 @@ function Library:_attachDrag(handle)
     self:_track(handle.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
             or input.UserInputType == Enum.UserInputType.Touch then
+            if self._maximized then return end
             if pointOverButton(input.Position) then
                 return
             end
@@ -1200,6 +1273,7 @@ end
 function Library:_minimize()
     if self._minimized then return end
     self._minimized = true
+    self._minWasMaximized = self._maximized
 
     self.TitleBar.Visible = false
     self.Divider.Visible = false
@@ -1231,10 +1305,18 @@ function Library:_restore()
         self._sizeTween = nil
     end
 
+    local targetSize = self._minWasMaximized and UDim2.new(1, 0, 1, 0) or (self._savedSize or self.Size)
+    local targetPos = self._minWasMaximized and UDim2.new(0, 0, 0, 0) or nil
+
+    local props = { Size = targetSize }
+    if targetPos and not self._maximized then
+        props.Position = targetPos
+    end
+
     local tween = TweenService:Create(
         self.Main,
         TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        { Size = self.Size }
+        props
     )
     self._sizeTween = tween
     tween:Play()
@@ -1420,7 +1502,7 @@ function Library:CreateTab(config, isSettings)
         makeStroke(btn, lib.DividerColor, 1)
 
         makeTextAdaptive(make("TextLabel", {
-            Size = UDim2.new(1, -24, 0, 18),
+            Size = UDim2.new(1, -56, 0, 18),
             Position = UDim2.new(0, 12, 0, hasDesc and 4 or 7),
             BackgroundTransparency = 1,
             Text = displayText,
@@ -1432,9 +1514,22 @@ function Library:CreateTab(config, isSettings)
             Parent = btn,
         }), 8)
 
+        makeTextAdaptive(make("TextLabel", {
+            Size = UDim2.new(0, 24, 0, 18),
+            Position = UDim2.new(1, -32, 0.5, -9),
+            BackgroundTransparency = 1,
+            Text = "⇾",
+            TextColor3 = Color3.fromRGB(180, 180, 180),
+            Font = Enum.Font.GothamBold,
+            TextSize = 14,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            ZIndex = 5,
+            Parent = btn,
+        }), 8)
+
         if hasDesc then
             make("TextLabel", {
-                Size = UDim2.new(1, -24, 0, 14),
+                Size = UDim2.new(1, -56, 0, 14),
                 Position = UDim2.new(0, 12, 0, 24),
                 BackgroundTransparency = 1,
                 Text = cfg.Description,
@@ -2083,7 +2178,7 @@ function Library:CreateTab(config, isSettings)
         local displayName = cfg.Title or cfg.Text or cfg.Name or "Slider"
         local suffix = cfg.Suffix or ""
         local hasDesc = cfg.Description and cfg.Description ~= "" and true or false
-        local height = hasDesc and 46 or 34
+        local height = hasDesc and 46 or 36
 
         local row = make("Frame", {
             Name = cfg.Name or displayName,
@@ -2101,12 +2196,14 @@ function Library:CreateTab(config, isSettings)
 
         makeStroke(row, lib.DividerColor, 1)
 
+        local labelY = hasDesc and 4 or 9
+
         makeTextAdaptive(make("TextLabel", {
-            Size = UDim2.new(0, 70, 1, 0),
-            Position = UDim2.new(0, 12, 0, 0),
+            Size = UDim2.new(0.45, -48, 0, 18),
+            Position = UDim2.new(0, 12, 0, labelY),
             BackgroundTransparency = 1,
             Text = displayName,
-            TextColor3 = Color3.fromRGB(220, 220, 220),
+            TextColor3 = Color3.fromRGB(225, 225, 225),
             Font = Enum.Font.GothamMedium,
             TextSize = 13,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -2115,11 +2212,11 @@ function Library:CreateTab(config, isSettings)
         }), 8)
 
         local valueLabel = makeTextAdaptive(make("TextLabel", {
-            Size = UDim2.new(0, 42, 1, 0),
-            Position = UDim2.new(1, -50, 0, 0),
+            Size = UDim2.new(0, 30, 0, 18),
+            Position = UDim2.new(0.45, -40, 0, labelY),
             BackgroundTransparency = 1,
             Text = tostring(value) .. suffix,
-            TextColor3 = Color3.fromRGB(200, 200, 200),
+            TextColor3 = Color3.fromRGB(195, 195, 195),
             Font = Enum.Font.Gotham,
             TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Right,
@@ -2128,20 +2225,14 @@ function Library:CreateTab(config, isSettings)
         }), 7)
 
         local track = make("Frame", {
-            Size = UDim2.new(0.5, 0, 0, 5),
-            Position = UDim2.new(0.5, 0, 0.5, 0),
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+            Size = UDim2.new(0.55, -16, 0, 5),
+            Position = hasDesc and UDim2.new(0.45, 0, 0, 13) or UDim2.new(0.45, 0, 0.5, 0),
+            AnchorPoint = Vector2.new(0, 0.5),
+            BackgroundColor3 = Color3.fromRGB(70, 70, 70),
             BorderSizePixel = 0,
             Active = true,
             ZIndex = 5,
             Parent = row,
-        })
-
-        make("UISizeConstraint", {
-            MaxSize = Vector2.new(180, 5),
-            MinSize = Vector2.new(30, 5),
-            Parent = track,
         })
 
         make("UICorner", {
@@ -2151,7 +2242,7 @@ function Library:CreateTab(config, isSettings)
 
         local fill = make("Frame", {
             Size = UDim2.new((value - min) / math.max(1, max - min), 0, 1, 0),
-            BackgroundColor3 = Color3.fromRGB(167, 167, 167),
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
             BorderSizePixel = 0,
             ZIndex = 6,
             Parent = track,
@@ -2163,7 +2254,7 @@ function Library:CreateTab(config, isSettings)
         })
 
         local knob = make("Frame", {
-            Size = UDim2.new(0, 14, 0, 14),
+            Size = UDim2.new(0, 16, 0, 16),
             Position = UDim2.new((value - min) / math.max(1, max - min), 0, 0.5, 0),
             AnchorPoint = Vector2.new(0.5, 0.5),
             BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -2179,8 +2270,8 @@ function Library:CreateTab(config, isSettings)
 
         if hasDesc then
             make("TextLabel", {
-                Size = UDim2.new(0, 100, 0, 12),
-                Position = UDim2.new(0, 12, 1, -14),
+                Size = UDim2.new(0.45, -12, 0, 12),
+                Position = UDim2.new(0, 12, 1, -15),
                 BackgroundTransparency = 1,
                 Text = cfg.Description,
                 TextColor3 = lib.DescriptionColor,
@@ -2210,12 +2301,13 @@ function Library:CreateTab(config, isSettings)
             end
             newValue = math.clamp(newValue, min, max)
             value = newValue
+            local newRel = (value - min) / math.max(1, max - min)
             pcall(function()
                 row:SetAttribute("Value", value)
             end)
             valueLabel.Text = tostring(value) .. suffix
-            fill.Size = UDim2.new((value - min) / math.max(1, max - min), 0, 1, 0)
-            knob.Position = UDim2.new((value - min) / math.max(1, max - min), 0, 0.5, 0)
+            fill.Size = UDim2.new(newRel, 0, 1, 0)
+            knob.Position = UDim2.new(newRel, 0, 0.5, 0)
             if type(cfg.Callback) == "function" then
                 pcall(cfg.Callback, value)
             end
@@ -2829,13 +2921,4 @@ function Library:Destroy()
 
     if self.ScreenGui then
         pcall(function() self.ScreenGui:Destroy() end)
-        self.ScreenGui = nil
-    end
-    self._closeModal = nil
-end
-
-Library.Icons = {
-    Close = "rbxassetid://10747384394",
-}
-
-return Library
+        self.Screen
