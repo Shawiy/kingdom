@@ -17,7 +17,6 @@ local DEFAULT_THEME = {
     Background = Color3.fromRGB(29, 29, 30),
     Component = Color3.fromRGB(34, 34, 35),
     Accent = Color3.fromRGB(202, 103, 147),
-
     Muted = Color3.fromRGB(155, 155, 155),
     Border = Color3.fromRGB(55, 55, 56),
     Field = Color3.fromRGB(43, 43, 44),
@@ -31,43 +30,36 @@ local FONTS = {
         Medium = Enum.Font.GothamMedium,
         Bold = Enum.Font.GothamBold,
     },
-
     ["Arial"] = {
         Regular = Enum.Font.Arial,
         Medium = Enum.Font.Arial,
         Bold = Enum.Font.ArialBold,
     },
-
     ["Source Sans"] = {
         Regular = Enum.Font.SourceSans,
         Medium = Enum.Font.SourceSansSemibold,
         Bold = Enum.Font.SourceSansBold,
     },
-
     ["Ubuntu"] = {
         Regular = Enum.Font.Ubuntu,
         Medium = Enum.Font.Ubuntu,
         Bold = Enum.Font.Ubuntu,
     },
-
     ["Code"] = {
         Regular = Enum.Font.Code,
         Medium = Enum.Font.Code,
         Bold = Enum.Font.Code,
     },
-
     ["Jura"] = {
         Regular = Enum.Font.Jura,
         Medium = Enum.Font.Jura,
         Bold = Enum.Font.Jura,
     },
-
     ["Nunito"] = {
         Regular = Enum.Font.Nunito,
         Medium = Enum.Font.Nunito,
         Bold = Enum.Font.Nunito,
     },
-
     ["Roboto"] = {
         Regular = Enum.Font.Roboto,
         Medium = Enum.Font.Roboto,
@@ -774,10 +766,7 @@ function Library:SaveConfig(name, overwrite)
             return false, "A configuração não existe."
         end
 
-        writefile(
-            path,
-            HttpService:JSONEncode(self:GetConfig())
-        )
+        writefile(path, HttpService:JSONEncode(self:GetConfig()))
 
         return true, "Configuração salva."
     end)
@@ -891,15 +880,8 @@ function Library:_applyBounds(animated)
         and self._minHeight
         or self._normalHeight
 
-    local width = math.min(
-        requestedWidth,
-        math.max(1, screen.X - 16)
-    )
-
-    local height = math.min(
-        requestedHeight,
-        math.max(1, screen.Y - 16)
-    )
+    local width = math.min(requestedWidth, math.max(1, screen.X - 16))
+    local height = math.min(requestedHeight, math.max(1, screen.Y - 16))
 
     local x = math.clamp(
         self.Main.Position.X.Offset,
@@ -924,11 +906,7 @@ function Library:_applyBounds(animated)
     }
 
     if animated then
-        self._windowTween = self:_tween(
-            self.Main,
-            properties,
-            0.2
-        )
+        self._windowTween = self:_tween(self.Main, properties, 0.2)
     else
         self.Main.Position = properties.Position
         self.Main.Size = properties.Size
@@ -1046,15 +1024,8 @@ function Library.new(config)
     self.DividerColor = config.DividerColor or self.Theme.Border
     self.DescriptionColor = self.Theme.Muted
 
-    self.TopBarHeight = math.max(
-        36,
-        numberOr(config.TopBarHeight, 44)
-    )
-
-    self.SidebarWidth = math.max(
-        70,
-        numberOr(config.SidebarWidth, 170)
-    )
+    self.TopBarHeight = math.max(36, numberOr(config.TopBarHeight, 44))
+    self.SidebarWidth = math.max(70, numberOr(config.SidebarWidth, 170))
 
     self.NotificationWidth = math.max(
         100,
@@ -1175,10 +1146,7 @@ function Library:_build(config)
 
     self.Main = make("Frame", {
         Name = "Main",
-        Size = UDim2.fromOffset(
-            self._normalWidth,
-            self._normalHeight
-        ),
+        Size = UDim2.fromOffset(self._normalWidth, self._normalHeight),
         Position = UDim2.fromOffset(x, y),
         BorderSizePixel = 0,
         ClipsDescendants = true,
@@ -1188,12 +1156,7 @@ function Library:_build(config)
 
     self:_bindTheme(self.Main, "BackgroundColor3", "Background")
     corner(self.Main, 6)
-
-    self:_themeStroke(
-        self.Main,
-        "Border",
-        config.StrokeThickness or 1
-    )
+    self:_themeStroke(self.Main, "Border", config.StrokeThickness or 1)
 
     self.TitleBar = make("Frame", {
         Name = "TitleBar",
@@ -1286,31 +1249,16 @@ function Library:_build(config)
         return button
     end
 
-    self.MinimizeButton = titleButton(
-        "Minimize",
-        "−",
-        -74,
-        20
-    )
+    self.MinimizeButton = titleButton("Minimize", "−", -74, 20)
+    self.CloseButton = titleButton("Close", "×", -38, 22)
 
-    self.CloseButton = titleButton(
-        "Close",
-        "×",
-        -38,
-        22
-    )
+    self._scope:Track(self.MinimizeButton.MouseButton1Click:Connect(function()
+        self:Minimize()
+    end))
 
-    self._scope:Track(
-        self.MinimizeButton.MouseButton1Click:Connect(function()
-            self:Minimize()
-        end)
-    )
-
-    self._scope:Track(
-        self.CloseButton.MouseButton1Click:Connect(function()
-            self:_openCloseModal()
-        end)
-    )
+    self._scope:Track(self.CloseButton.MouseButton1Click:Connect(function()
+        self:_openCloseModal()
+    end))
 
     self.Divider = make("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
@@ -1357,11 +1305,7 @@ function Library:_build(config)
         Parent = self.Sidebar,
     })
 
-    self:_bindTheme(
-        self.TabList,
-        "ScrollBarImageColor3",
-        "Border"
-    )
+    self:_bindTheme(self.TabList, "ScrollBarImageColor3", "Border")
 
     make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
@@ -1390,7 +1334,7 @@ function Library:_build(config)
     })
 
     self.MinimizedDragHandle = make("Frame", {
-        Size = UDim2.new(1, -32, 1, 0),
+        Size = UDim2.new(1, -36, 1, 0),
         BackgroundTransparency = 1,
         Active = true,
         Parent = self.MinimizedBar,
@@ -1423,7 +1367,7 @@ function Library:_build(config)
 
     self.ExpandButton = self:_text("TextButton", {
         Size = UDim2.fromOffset(28, 28),
-        Position = UDim2.new(1, -30, 0.5, -14),
+        Position = UDim2.new(1, -34, 0.5, -14),
         BackgroundTransparency = 1,
         Text = "+",
         TextSize = 16,
@@ -1433,11 +1377,9 @@ function Library:_build(config)
 
     self:_bindTheme(self.ExpandButton, "TextColor3", "Text")
 
-    self._scope:Track(
-        self.ExpandButton.MouseButton1Click:Connect(function()
-            self:Restore()
-        end)
-    )
+    self._scope:Track(self.ExpandButton.MouseButton1Click:Connect(function()
+        self:Restore()
+    end))
 
     if self.Draggable then
         self:_attachDrag(self.DragHandle)
@@ -2084,24 +2026,20 @@ function Library:_createHSVPanel(scope, parent, initialColor, callback)
     self:_pointerDrag(
         scope,
         svArea,
-
         function(input)
             updateSV(input)
             return true
         end,
-
         updateSV
     )
 
     self:_pointerDrag(
         scope,
         hueBar,
-
         function(input)
             updateHue(input)
             return true
         end,
-
         updateHue
     )
 
@@ -2172,12 +2110,10 @@ function Library:CreateTab(config, isSettings)
             ColorSequenceKeypoint.new(0, Color3.fromRGB(160, 160, 160)),
             ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
         }),
-
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0),
             NumberSequenceKeypoint.new(1, 1),
         }),
-
         Parent = button,
     })
 
@@ -2637,63 +2573,51 @@ function Library:CreateTab(config, isSettings)
                     Parent = list,
                 })
 
-                lib:_bindTheme(
-                    optionButton,
-                    "BackgroundColor3",
-                    "Field"
-                )
-
+                lib:_bindTheme(optionButton, "BackgroundColor3", "Field")
                 lib:_bindTheme(optionButton, "TextColor3", "Text")
                 corner(optionButton, 4)
                 padding(optionButton, 9, 9, 0, 0)
 
                 optionButtons[option] = optionButton
 
-                popupScope:Track(
-                    optionButton.MouseEnter:Connect(function()
-                        if optionButton.Parent then
-                            optionButton.BackgroundTransparency = 0
-                        end
-                    end)
-                )
+                popupScope:Track(optionButton.MouseEnter:Connect(function()
+                    if optionButton.Parent then
+                        optionButton.BackgroundTransparency = 0
+                    end
+                end))
 
-                popupScope:Track(
-                    optionButton.MouseLeave:Connect(function()
-                        if optionButton.Parent then
-                            local active = multi
-                                and selectedSet[option] == true
-                                or (not multi and selected == option)
+                popupScope:Track(optionButton.MouseLeave:Connect(function()
+                    if optionButton.Parent then
+                        local active = multi
+                            and selectedSet[option] == true
+                            or (not multi and selected == option)
 
-                            optionButton.BackgroundTransparency =
-                                active and 0 or 1
-                        end
-                    end)
-                )
+                        optionButton.BackgroundTransparency = active and 0 or 1
+                    end
+                end))
 
-                popupScope:Track(
-                    optionButton.MouseButton1Click:Connect(function()
-                        if multi then
-                            selectedSet[option] = not selectedSet[option]
-                            updateDisplay()
+                popupScope:Track(optionButton.MouseButton1Click:Connect(function()
+                    if multi then
+                        selectedSet[option] = not selectedSet[option]
+                        updateDisplay()
 
-                            safeCall(
-                                "Multi-Dropdown",
-                                componentConfig.Callback,
-                                control:Get()
-                            )
-                        else
-                            selected = option
-                            updateDisplay()
-                            closePopup()
+                        safeCall(
+                            "Multi-Dropdown",
+                            componentConfig.Callback,
+                            control:Get()
+                        )
+                    else
+                        selected = option
+                        updateDisplay()
+                        closePopup()
 
-                            safeCall(
-                                "Dropdown",
-                                componentConfig.Callback,
-                                selected
-                            )
-                        end
-                    end)
-                )
+                        safeCall(
+                            "Dropdown",
+                            componentConfig.Callback,
+                            selected
+                        )
+                    end
+                end))
             end
 
             updateDisplay()
@@ -2718,7 +2642,6 @@ function Library:CreateTab(config, isSettings)
                 local fieldSize = field.AbsoluteSize
                 local pagePosition = tabObject._page.AbsolutePosition
                 local pageSize = tabObject._page.AbsoluteSize
-                local screen = lib:_viewport()
 
                 local fieldBottom = fieldPosition.Y + fieldSize.Y
                 local pageBottom = pagePosition.Y + pageSize.Y
@@ -2729,28 +2652,33 @@ function Library:CreateTab(config, isSettings)
                     return
                 end
 
-                local width = math.max(80, fieldSize.X)
-                width = math.min(width, math.max(1, screen.X - 8))
+                -- Converte da posição absoluta da tela para a
+                -- coordenada local da camada do popup.
+                local layerPosition = lib.PopupLayer.AbsolutePosition
+                local layerSize = lib.PopupLayer.AbsoluteSize
 
-                local x = math.clamp(
-                    fieldPosition.X,
-                    4,
-                    math.max(4, screen.X - width - 4)
+                local x = fieldPosition.X - layerPosition.X
+                local y = fieldBottom - layerPosition.Y + 4
+
+                local width = math.min(
+                    math.max(1, fieldSize.X),
+                    math.max(1, layerSize.X)
                 )
 
-                -- O painel sempre começa abaixo do campo.
-                local y = fieldBottom + 4
-                local availableHeight = screen.Y - y - 4
+                x = math.clamp(
+                    x,
+                    0,
+                    math.max(0, layerSize.X - width)
+                )
+
+                local availableHeight = layerSize.Y - y - 4
 
                 if availableHeight <= 0 then
                     closePopup()
                     return
                 end
 
-                local height = math.min(
-                    desiredHeight,
-                    availableHeight
-                )
+                local height = math.min(desiredHeight, availableHeight)
 
                 popupFrame.Position = UDim2.fromOffset(x, y)
                 popupFrame.Size = UDim2.fromOffset(width, height)
@@ -2842,11 +2770,7 @@ function Library:CreateTab(config, isSettings)
             updateDisplay()
 
             if not silent then
-                safeCall(
-                    "Dropdown",
-                    componentConfig.Callback,
-                    self:Get()
-                )
+                safeCall("Dropdown", componentConfig.Callback, self:Get())
             end
 
             return true
@@ -2869,11 +2793,7 @@ function Library:CreateTab(config, isSettings)
             updateDisplay()
 
             if not silent then
-                safeCall(
-                    "Dropdown",
-                    componentConfig.Callback,
-                    self:Get()
-                )
+                safeCall("Dropdown", componentConfig.Callback, self:Get())
             end
         end
 
@@ -2974,12 +2894,7 @@ function Library:CreateTab(config, isSettings)
             end
         end
 
-        lib:_registerControl(
-            self,
-            componentConfig,
-            "Input",
-            inputControl
-        )
+        lib:_registerControl(self, componentConfig, "Input", inputControl)
 
         return box
     end
@@ -2992,15 +2907,8 @@ function Library:CreateTab(config, isSettings)
         local maximum = numberOr(componentConfig.Max, 100)
         local step = numberOr(componentConfig.Step, 1)
 
-        assert(
-            maximum > minimum,
-            "[Kingdom] Slider: Max deve ser maior que Min."
-        )
-
-        assert(
-            step > 0,
-            "[Kingdom] Slider: Step deve ser maior que zero."
-        )
+        assert(maximum > minimum, "[Kingdom] Slider: Max deve ser maior que Min.")
+        assert(step > 0, "[Kingdom] Slider: Step deve ser maior que zero.")
 
         local row, scope, _, titleLabel = self:_row(
             componentConfig,
@@ -3015,12 +2923,7 @@ function Library:CreateTab(config, isSettings)
 
         local valueLabel = lib:_text("TextLabel", {
             Size = UDim2.new(0.12, -4, 0, 18),
-            Position = UDim2.new(
-                0.42,
-                0,
-                0,
-                hasDescription and 6 or 11
-            ),
+            Position = UDim2.new(0.42, 0, 0, hasDescription and 6 or 11),
             BackgroundTransparency = 1,
             Text = "",
             TextSize = 11,
@@ -3033,12 +2936,7 @@ function Library:CreateTab(config, isSettings)
 
         local trackHit = make("Frame", {
             Size = UDim2.new(0.42, -12, 0, 28),
-            Position = UDim2.new(
-                0.58,
-                0,
-                0,
-                hasDescription and 1 or 6
-            ),
+            Position = UDim2.new(0.58, 0, 0, hasDescription and 1 or 6),
             BackgroundTransparency = 1,
             Active = true,
             Parent = row,
@@ -3084,10 +2982,7 @@ function Library:CreateTab(config, isSettings)
                 maximum
             )
 
-            local steps = math.floor(
-                (number - minimum) / step + 0.5
-            )
-
+            local steps = math.floor((number - minimum) / step + 0.5)
             local rounded = minimum + steps * step
 
             return math.clamp(
@@ -3138,20 +3033,16 @@ function Library:CreateTab(config, isSettings)
                 1
             )
 
-            control:Set(
-                minimum + relative * (maximum - minimum)
-            )
+            control:Set(minimum + relative * (maximum - minimum))
         end
 
         lib:_pointerDrag(
             scope,
             trackHit,
-
             function(input)
                 update(input)
                 return true
             end,
-
             update
         )
 
@@ -3238,17 +3129,14 @@ function Library:CreateTab(config, isSettings)
         end))
 
         scope:Track(bindButton.MouseButton1Click:Connect(function()
-            if lib._bindingControl
-                and lib._bindingControl ~= control then
+            if lib._bindingControl and lib._bindingControl ~= control then
                 return
             end
 
             listening = not listening
             lib._bindingControl = listening and control or nil
 
-            bindButton.Text = listening
-                and "..."
-                or shortKey(currentKey)
+            bindButton.Text = listening and "..." or shortKey(currentKey)
         end))
 
         scope:Track(Input.InputBegan:Connect(function(input, processed)
@@ -3277,11 +3165,7 @@ function Library:CreateTab(config, isSettings)
             end
 
             if currentKey and input.KeyCode == currentKey then
-                safeCall(
-                    "Bind",
-                    componentConfig.Callback,
-                    currentKey
-                )
+                safeCall("Bind", componentConfig.Callback, currentKey)
             end
         end))
 
@@ -3345,32 +3229,18 @@ function Library:CreateTab(config, isSettings)
                 Vector2.new(1000, 26)
             ).X
 
-            local labelWidth = math.min(
-                measured + 4,
-                width * 0.65
-            )
-
-            local lineWidth = math.max(
-                0,
-                (width - labelWidth) / 2 - 8
-            )
+            local labelWidth = math.min(measured + 4, width * 0.65)
+            local lineWidth = math.max(0, (width - labelWidth) / 2 - 8)
 
             label.Size = UDim2.new(0, labelWidth, 1, 0)
-
             leftLine.Position = UDim2.new(0, 0, 0.5, 0)
             leftLine.Size = UDim2.fromOffset(lineWidth, 1)
-
             rightLine.Position = UDim2.new(1, -lineWidth, 0.5, 0)
             rightLine.Size = UDim2.fromOffset(lineWidth, 1)
         end
 
-        scope:Track(
-            row:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
-        )
-
-        scope:Track(
-            label:GetPropertyChangedSignal("Font"):Connect(update)
-        )
+        scope:Track(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(update))
+        scope:Track(label:GetPropertyChangedSignal("Font"):Connect(update))
 
         scope:Track(row.Destroying:Connect(function()
             scope:Destroy()
@@ -3403,12 +3273,7 @@ function Library:CreateTab(config, isSettings)
 
         local headerPreview = make("Frame", {
             Size = UDim2.fromOffset(20, 20),
-            Position = UDim2.new(
-                1,
-                -30,
-                0,
-                (headerHeight - 20) / 2
-            ),
+            Position = UDim2.new(1, -30, 0, (headerHeight - 20) / 2),
             BackgroundColor3 = initialColor,
             BorderSizePixel = 0,
             Parent = row,
@@ -3429,23 +3294,15 @@ function Library:CreateTab(config, isSettings)
             scope,
             row,
             initialColor,
-
             function(color)
                 headerPreview.BackgroundColor3 = color
                 row:SetAttribute("Color", color)
 
-                safeCall(
-                    "Colorpicker",
-                    componentConfig.Callback,
-                    color
-                )
+                safeCall("Colorpicker", componentConfig.Callback, color)
             end
         )
 
-        hsv.Panel.Position = UDim2.fromOffset(
-            8,
-            headerHeight + 4
-        )
+        hsv.Panel.Position = UDim2.fromOffset(8, headerHeight + 4)
 
         local control = {
             Instance = row,
@@ -3467,11 +3324,7 @@ function Library:CreateTab(config, isSettings)
             row:SetAttribute("Color", hsv:Get())
 
             if not silent then
-                safeCall(
-                    "Colorpicker",
-                    componentConfig.Callback,
-                    hsv:Get()
-                )
+                safeCall("Colorpicker", componentConfig.Callback, hsv:Get())
             end
 
             return true
@@ -3519,13 +3372,7 @@ function Library:CreateTab(config, isSettings)
         end))
 
         control:Set(initialColor, true)
-
-        lib:_registerControl(
-            self,
-            componentConfig,
-            "Colorpicker",
-            control
-        )
+        lib:_registerControl(self, componentConfig, "Colorpicker", control)
 
         return control
     end
@@ -3554,12 +3401,7 @@ function Library:CreateTab(config, isSettings)
 
         local switch = make("Frame", {
             Size = UDim2.fromOffset(36, 18),
-            Position = UDim2.new(
-                1,
-                -46,
-                0,
-                (headerHeight - 18) / 2
-            ),
+            Position = UDim2.new(1, -46, 0, (headerHeight - 18) / 2),
             BorderSizePixel = 0,
             Parent = row,
         })
@@ -3580,12 +3422,7 @@ function Library:CreateTab(config, isSettings)
 
         local toggleHit = make("TextButton", {
             Size = UDim2.fromOffset(42, 30),
-            Position = UDim2.new(
-                1,
-                -49,
-                0,
-                (headerHeight - 30) / 2
-            ),
+            Position = UDim2.new(1, -49, 0, (headerHeight - 30) / 2),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
@@ -3622,11 +3459,7 @@ function Library:CreateTab(config, isSettings)
             refreshToggle()
 
             if not silent then
-                safeCall(
-                    "Groupbox Toggle",
-                    toggleConfig.Callback,
-                    state
-                )
+                safeCall("Groupbox Toggle", toggleConfig.Callback, state)
             end
         end
 
@@ -3644,12 +3477,7 @@ function Library:CreateTab(config, isSettings)
 
         local colorButton = make("TextButton", {
             Size = UDim2.fromOffset(20, 20),
-            Position = UDim2.new(
-                1,
-                -76,
-                0,
-                (headerHeight - 20) / 2
-            ),
+            Position = UDim2.new(1, -76, 0, (headerHeight - 20) / 2),
             BackgroundColor3 = initialColor,
             BorderSizePixel = 0,
             Text = "",
@@ -3665,23 +3493,15 @@ function Library:CreateTab(config, isSettings)
             scope,
             row,
             initialColor,
-
             function(color)
                 colorButton.BackgroundColor3 = color
                 row:SetAttribute("Color", color)
 
-                safeCall(
-                    "Groupbox Colorpicker",
-                    colorConfig.Callback,
-                    color
-                )
+                safeCall("Groupbox Colorpicker", colorConfig.Callback, color)
             end
         )
 
-        hsv.Panel.Position = UDim2.fromOffset(
-            8,
-            headerHeight + 4
-        )
+        hsv.Panel.Position = UDim2.fromOffset(8, headerHeight + 4)
 
         local open = false
         local resizeTween
@@ -3866,18 +3686,25 @@ function Library:_buildDefaultSettingsTab()
                 clipboard = toclipboard
             end
 
-            if clipboard then
-                local ok, err = pcall(clipboard, self.DiscordLink)
+            if not clipboard then
+                self:Notify({
+                    Title = "Discord",
+                    Description = "Não foi possível copiar o convite neste ambiente.",
+                    Duration = 4,
+                })
 
-                if not ok then
-                    warn(
-                        "[Kingdom] Não foi possível copiar o convite: "
-                            .. tostring(err)
-                    )
-                end
-            else
-                warn("[Kingdom] Função de clipboard indisponível.")
+                return
             end
+
+            local ok = pcall(clipboard, self.DiscordLink)
+
+            self:Notify({
+                Title = "Discord",
+                Description = ok
+                    and "Convite copiado para a área de transferência."
+                    or "Não foi possível copiar o convite.",
+                Duration = 4,
+            })
         end,
     })
 
@@ -3933,26 +3760,6 @@ function Library:_buildDefaultSettingsTab()
     })
 
     settings:CreateColorpicker({
-        Name = "Background Principal",
-        Flag = "InterfaceBackground",
-        Default = self.Theme.Background,
-
-        Callback = function(color)
-            self:SetThemeColor("Background", color)
-        end,
-    })
-
-    settings:CreateColorpicker({
-        Name = "Background de Botões",
-        Flag = "InterfaceComponents",
-        Default = self.Theme.Component,
-
-        Callback = function(color)
-            self:SetThemeColor("Component", color)
-        end,
-    })
-
-    settings:CreateColorpicker({
         Name = "Cor Principal",
         Flag = "InterfaceAccent",
         Default = self.Theme.Accent,
@@ -3982,11 +3789,9 @@ function Library:_buildDefaultSettingsTab()
     local function notifyResult(ok, message)
         self:Notify({
             Title = ok and "Configuração" or "Erro",
-
             Description = tostring(
                 message or (ok and "Concluído." or "Falha.")
             ),
-
             Duration = 4,
         })
     end
