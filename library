@@ -1,7 +1,7 @@
 local Library = {}
 Library.__index = Library
 
---// Serviços
+--// Services
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -13,30 +13,34 @@ local Player = Players.LocalPlayer
 
 assert(
     Player,
-    "[Kingdom] A library precisa ser executada no cliente."
+    "[Kingdom] A library deve ser executada no cliente."
 )
 
---// Cores
+--// Theme
 
-local COLORS = {
-    Background = Color3.fromRGB(37, 37, 37),
-    Component = Color3.fromRGB(43, 43, 43),
-    ComponentHover = Color3.fromRGB(53, 53, 53),
-    Nested = Color3.fromRGB(34, 34, 34),
-    Border = Color3.fromRGB(58, 58, 58),
+local Theme = {
+    Background = Color3.fromRGB(29, 29, 30),
+    Component = Color3.fromRGB(34, 34, 35),
+    ComponentHover = Color3.fromRGB(41, 41, 42),
+    Field = Color3.fromRGB(42, 42, 43),
+    FieldHover = Color3.fromRGB(49, 49, 50),
+    DropdownList = Color3.fromRGB(31, 31, 32),
+    Border = Color3.fromRGB(54, 54, 55),
 
-    Text = Color3.fromRGB(230, 230, 230),
-    Muted = Color3.fromRGB(155, 155, 155),
+    Text = Color3.fromRGB(235, 235, 235),
+    Muted = Color3.fromRGB(150, 150, 150),
+
+    Accent = Color3.fromRGB(75, 150, 200),
+    Track = Color3.fromRGB(80, 80, 82),
 
     Enabled = Color3.fromRGB(90, 160, 90),
     Disabled = Color3.fromRGB(70, 70, 70),
-
-    Accent = Color3.fromRGB(235, 235, 235),
 }
 
---// Fontes
+--// Fonts
+-- Todas as famílias presentes na versão original.
 
-local FONT_FAMILIES = {
+local FontFamilies = {
     ["Gotham"] = {
         Regular = Enum.Font.Gotham,
         Medium = Enum.Font.GothamMedium,
@@ -86,24 +90,34 @@ local FONT_FAMILIES = {
     },
 }
 
-local SHORT_KEYS = {
+local FontNames = {
+    "Gotham",
+    "Arial",
+    "Source Sans",
+    "Ubuntu",
+    "Code",
+    "Jura",
+    "Nunito",
+    "Roboto",
+}
+
+local ShortKeys = {
     RightControl = "RCtrl",
     LeftControl = "LCtrl",
-
     RightShift = "RShift",
     LeftShift = "LShift",
-
     RightAlt = "RAlt",
     LeftAlt = "LAlt",
-
+    RightSuper = "RSuper",
+    LeftSuper = "LSuper",
     Return = "Enter",
     Backspace = "Bksp",
     CapsLock = "Caps",
 }
 
---// Utilidades
+--// Utilities
 
-local function create(className, properties)
+local function make(className, properties)
     local object = Instance.new(className)
 
     for property, value in pairs(properties or {}) do
@@ -113,24 +127,24 @@ local function create(className, properties)
     return object
 end
 
-local function corner(parent, radius)
-    return create("UICorner", {
+local function addCorner(parent, radius)
+    return make("UICorner", {
         CornerRadius = UDim.new(0, radius or 5),
         Parent = parent,
     })
 end
 
-local function stroke(parent, color, thickness)
-    return create("UIStroke", {
-        Color = color or COLORS.Border,
+local function addStroke(parent, color, thickness)
+    return make("UIStroke", {
+        Color = color or Theme.Border,
         Thickness = thickness or 1,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Parent = parent,
     })
 end
 
-local function padding(parent, left, right, top, bottom)
-    return create("UIPadding", {
+local function addPadding(parent, left, right, top, bottom)
+    return make("UIPadding", {
         PaddingLeft = UDim.new(0, left or 0),
         PaddingRight = UDim.new(0, right or 0),
         PaddingTop = UDim.new(0, top or 0),
@@ -151,7 +165,7 @@ local function safeCall(context, callback, ...)
     end
 end
 
-local function numberOr(value, fallback)
+local function validNumber(value, fallback)
     if type(value) ~= "number"
         or value ~= value
         or value == math.huge
@@ -162,31 +176,23 @@ local function numberOr(value, fallback)
     return value
 end
 
-local function shortKey(key)
-    if not key then
-        return "None"
-    end
-
-    return SHORT_KEYS[key.Name] or key.Name
-end
-
-local function copyArray(source)
+local function copyArray(array)
     local result = {}
 
-    if type(source) ~= "table" then
+    if type(array) ~= "table" then
         return result
     end
 
-    for _, value in ipairs(source) do
+    for _, value in ipairs(array) do
         table.insert(result, value)
     end
 
     return result
 end
 
-local function containsOption(options, value)
-    for _, option in ipairs(options) do
-        if option == value then
+local function contains(array, value)
+    for _, item in ipairs(array) do
+        if item == value then
             return true
         end
     end
@@ -194,14 +200,22 @@ local function containsOption(options, value)
     return false
 end
 
+local function shortKey(key)
+    if not key then
+        return "None"
+    end
+
+    return ShortKeys[key.Name] or key.Name
+end
+
 local function getViewport()
     local camera = workspace.CurrentCamera
 
     if camera then
-        local size = camera.ViewportSize
+        local viewport = camera.ViewportSize
 
-        if size.X > 0 and size.Y > 0 then
-            return size
+        if viewport.X > 0 and viewport.Y > 0 then
+            return viewport
         end
     end
 
@@ -213,7 +227,7 @@ local function isPointerStart(input)
         or input.UserInputType == Enum.UserInputType.Touch
 end
 
-local function samePointer(startInput, input)
+local function pointerMoved(startInput, input)
     if startInput.UserInputType == Enum.UserInputType.Touch then
         return input == startInput
     end
@@ -229,79 +243,79 @@ local function pointerEnded(startInput, input)
     return input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
---// Escopos de limpeza
+--// Cleanup scope
 
 local function newScope(parent)
     local scope = {
-        _connections = {},
-        _children = {},
-        _parent = parent,
-        _destroyed = false,
+        Parent = parent,
+        Connections = {},
+        Children = {},
+        Destroyed = false,
     }
 
     function scope:Track(connection)
-        if self._destroyed then
+        if self.Destroyed then
             connection:Disconnect()
             return connection
         end
 
-        table.insert(self._connections, connection)
+        table.insert(self.Connections, connection)
+
         return connection
     end
 
     function scope:Child()
         local child = newScope(self)
 
-        if self._destroyed then
+        if self.Destroyed then
             child:Destroy()
         else
-            table.insert(self._children, child)
+            table.insert(self.Children, child)
         end
 
         return child
     end
 
     function scope:Destroy()
-        if self._destroyed then
+        if self.Destroyed then
             return
         end
 
-        self._destroyed = true
+        self.Destroyed = true
 
-        for i = #self._children, 1, -1 do
-            self._children[i]:Destroy()
+        while #self.Children > 0 do
+            self.Children[#self.Children]:Destroy()
         end
 
-        for _, connection in ipairs(self._connections) do
+        for _, connection in ipairs(self.Connections) do
             connection:Disconnect()
         end
 
-        table.clear(self._children)
-        table.clear(self._connections)
+        table.clear(self.Connections)
 
-        if self._parent then
-            local index = table.find(self._parent._children, self)
+        if self.Parent then
+            local index = table.find(self.Parent.Children, self)
 
             if index then
-                table.remove(self._parent._children, index)
+                table.remove(self.Parent.Children, index)
             end
 
-            self._parent = nil
+            self.Parent = nil
         end
     end
 
     return scope
 end
 
---// Métodos internos
+--// Internal methods
 
 function Library:_track(connection)
     return self._scope:Track(connection)
 end
 
 function Library:_font(style)
-    local family = FONT_FAMILIES[self._currentFontFamily]
-        or FONT_FAMILIES.Gotham
+    local family = FontFamilies[self._fontFamily]
+        or FontFamilies.Gotham
 
     return family[style] or family.Regular
 end
@@ -312,8 +326,8 @@ function Library:_text(className, properties, style)
 
     properties.Font = self:_font(style)
 
-    local object = create(className, properties)
-    object:SetAttribute("_FontStyle", style)
+    local object = make(className, properties)
+    object:SetAttribute("_KingdomFontStyle", style)
 
     return object
 end
@@ -342,31 +356,6 @@ function Library:Tween(object, properties, duration)
     return self:_tween(object, properties, duration)
 end
 
-function Library:SetFont(familyName)
-    if not FONT_FAMILIES[familyName] then
-        warn("[Kingdom] Fonte desconhecida: " .. tostring(familyName))
-        return false
-    end
-
-    self._currentFontFamily = familyName
-
-    if not self.ScreenGui then
-        return true
-    end
-
-    for _, object in ipairs(self.ScreenGui:GetDescendants()) do
-        if object:IsA("TextLabel")
-            or object:IsA("TextButton")
-            or object:IsA("TextBox") then
-
-            local style = object:GetAttribute("_FontStyle") or "Regular"
-            object.Font = self:_font(style)
-        end
-    end
-
-    return true
-end
-
 function Library:_pointerDrag(scope, target, onStart, onMove, onEnd)
     local activeInput
 
@@ -383,24 +372,69 @@ function Library:_pointerDrag(scope, target, onStart, onMove, onEnd)
     end))
 
     scope:Track(UserInputService.InputChanged:Connect(function(input)
-        if activeInput and samePointer(activeInput, input) then
-            onMove(input, activeInput)
+        if activeInput and pointerMoved(activeInput, input) then
+            if onMove then
+                onMove(input, activeInput)
+            end
         end
     end))
 
     scope:Track(UserInputService.InputEnded:Connect(function(input)
         if activeInput and pointerEnded(activeInput, input) then
-            local previousInput = activeInput
+            local previous = activeInput
             activeInput = nil
 
             if onEnd then
-                onEnd(input, previousInput)
+                onEnd(input, previous)
             end
         end
     end))
 end
 
-function Library:_viewportSize()
+function Library:_hover(scope, target, normalColor, hoverColor)
+    scope:Track(target.MouseEnter:Connect(function()
+        self:_tween(target, {
+            BackgroundColor3 = hoverColor,
+        }, 0.12)
+    end))
+
+    scope:Track(target.MouseLeave:Connect(function()
+        self:_tween(target, {
+            BackgroundColor3 = normalColor,
+        }, 0.12)
+    end))
+end
+
+function Library:SetFont(name)
+    if not FontFamilies[name] then
+        warn("[Kingdom] Fonte desconhecida: " .. tostring(name))
+        return false
+    end
+
+    self._fontFamily = name
+
+    if not self.ScreenGui then
+        return true
+    end
+
+    for _, object in ipairs(self.ScreenGui:GetDescendants()) do
+        if object:IsA("TextLabel")
+            or object:IsA("TextButton")
+            or object:IsA("TextBox") then
+
+            local style = object:GetAttribute("_KingdomFontStyle")
+                or "Regular"
+
+            object.Font = self:_font(style)
+        end
+    end
+
+    return true
+end
+
+--// Window sizing
+
+function Library:_viewport()
     if self.ScreenGui then
         local size = self.ScreenGui.AbsoluteSize
 
@@ -412,61 +446,7 @@ function Library:_viewportSize()
     return getViewport()
 end
 
-function Library:_clampWindow()
-    if self._destroyed or not self.Main or not self.Main.Parent then
-        return
-    end
-
-    local viewport = self:_viewportSize()
-    local margin = 8
-
-    if self._maximized and not self._minimized then
-        self.Main.Position = UDim2.fromOffset(0, 0)
-        self.Main.Size = UDim2.fromOffset(viewport.X, viewport.Y)
-
-        self:_updateResponsiveLayout()
-        return
-    end
-
-    local requestedWidth = self._minimized
-        and self._minimizedWidth
-        or self._normalWidth
-
-    local requestedHeight = self._minimized
-        and self._minimizedHeight
-        or self._normalHeight
-
-    local width = math.min(
-        requestedWidth,
-        math.max(1, viewport.X - margin * 2)
-    )
-
-    local height = math.min(
-        requestedHeight,
-        math.max(1, viewport.Y - margin * 2)
-    )
-
-    local currentPosition = self.Main.AbsolutePosition
-
-    local x = math.clamp(
-        currentPosition.X,
-        0,
-        math.max(0, viewport.X - width)
-    )
-
-    local y = math.clamp(
-        currentPosition.Y,
-        0,
-        math.max(0, viewport.Y - height)
-    )
-
-    self.Main.Size = UDim2.fromOffset(width, height)
-    self.Main.Position = UDim2.fromOffset(x, y)
-
-    self:_updateResponsiveLayout()
-end
-
-function Library:_updateResponsiveLayout()
+function Library:_layout()
     if not self.Main or not self.Body then
         return
     end
@@ -495,7 +475,10 @@ function Library:_updateResponsiveLayout()
 
     self.Sidebar.Size = UDim2.new(0, sidebarWidth, 1, 0)
 
-    self.Content.Position = UDim2.fromOffset(sidebarWidth + 1, 0)
+    self.Content.Position = UDim2.fromOffset(
+        sidebarWidth + 1,
+        0
+    )
 
     self.Content.Size = UDim2.new(
         1,
@@ -504,14 +487,85 @@ function Library:_updateResponsiveLayout()
         0
     )
 
-    self.PlayerName.Visible = not compact
-    self.PlayerUsername.Visible = not compact
+    self.DisplayName.Visible = not compact
+    self.Username.Visible = not compact
 
-    if compact then
-        self.Avatar.Position = UDim2.new(0.5, -18, 0.5, -18)
-    else
-        self.Avatar.Position = UDim2.new(0, 8, 0.5, -18)
+    self.Avatar.Position = compact
+        and UDim2.new(0.5, -18, 0.5, -18)
+        or UDim2.new(0, 8, 0.5, -18)
+end
+
+function Library:_windowBounds()
+    local viewport = self:_viewport()
+
+    if self._maximized and not self._minimized then
+        return 0, 0, viewport.X, viewport.Y
     end
+
+    local requestedWidth = self._minimized
+        and self._minWidth
+        or self._normalWidth
+
+    local requestedHeight = self._minimized
+        and self._minHeight
+        or self._normalHeight
+
+    local width = math.min(
+        requestedWidth,
+        math.max(1, viewport.X - 16)
+    )
+
+    local height = math.min(
+        requestedHeight,
+        math.max(1, viewport.Y - 16)
+    )
+
+    local position = self.Main.Position
+
+    local x = math.clamp(
+        position.X.Offset,
+        0,
+        math.max(0, viewport.X - width)
+    )
+
+    local y = math.clamp(
+        position.Y.Offset,
+        0,
+        math.max(0, viewport.Y - height)
+    )
+
+    return x, y, width, height
+end
+
+function Library:_applyWindowBounds(animated)
+    if self._destroyed or not self.Main then
+        return
+    end
+
+    local x, y, width, height = self:_windowBounds()
+
+    local properties = {
+        Position = UDim2.fromOffset(x, y),
+        Size = UDim2.fromOffset(width, height),
+    }
+
+    if self._windowTween then
+        self._windowTween:Cancel()
+        self._windowTween = nil
+    end
+
+    if animated then
+        self._windowTween = self:_tween(
+            self.Main,
+            properties,
+            0.2
+        )
+    else
+        self.Main.Position = properties.Position
+        self.Main.Size = properties.Size
+    end
+
+    self:_layout()
 end
 
 function Library:_attachWindowDrag(handle)
@@ -523,12 +577,26 @@ function Library:_attachWindowDrag(handle)
         handle,
 
         function(input)
+            if self._destroyed then
+                return false
+            end
+
             if self._maximized and not self._minimized then
                 return false
             end
 
+            if self._windowTween then
+                self._windowTween:Cancel()
+                self._windowTween = nil
+            end
+
             startPointer = input.Position
-            startPosition = self.Main.AbsolutePosition
+
+            -- Main usa exclusivamente offsets.
+            startPosition = Vector2.new(
+                self.Main.Position.X.Offset,
+                self.Main.Position.Y.Offset
+            )
 
             return true
         end,
@@ -539,7 +607,7 @@ function Library:_attachWindowDrag(handle)
             end
 
             local delta = input.Position - startPointer
-            local viewport = self:_viewportSize()
+            local viewport = self:_viewport()
             local size = self.Main.AbsoluteSize
 
             local x = math.clamp(
@@ -564,7 +632,7 @@ function Library:_attachWindowDrag(handle)
     )
 end
 
---// Inicialização
+--// Constructor
 
 function Library.new(config)
     config = config or {}
@@ -572,40 +640,52 @@ function Library.new(config)
     local self = setmetatable({}, Library)
 
     self.Title = tostring(config.Title or "Kingdom")
-
     self.Version = type(config.Version) == "string"
         and config.Version
         or "v1.0"
 
     self.ShowVersion = config.Version ~= false
-
     self.VersionColor = config.VersionColor
         or Color3.fromRGB(255, 255, 255)
 
     self.BackgroundColor = config.BackgroundColor
-        or COLORS.Background
+        or Theme.Background
 
     self.StrokeColor = config.StrokeColor
-        or COLORS.Border
+        or Theme.Border
 
     self.DividerColor = config.DividerColor
-        or COLORS.Border
+        or Theme.Border
 
     self.DescriptionColor = config.DescriptionColor
-        or COLORS.Muted
+        or Theme.Muted
 
-    self.SidebarWidth = numberOr(config.SidebarWidth, 170)
-    self.TopBarHeight = numberOr(config.TopBarHeight, 44)
-    self.PlayerCardHeight = numberOr(config.PlayerCardHeight, 60)
+    self.AccentColor = config.AccentColor
+        or Theme.Accent
 
-    self.NotificationWidth = numberOr(
-        config.NotificationWidth,
-        290
+    self.TopBarHeight = math.max(
+        36,
+        validNumber(config.TopBarHeight, 44)
+    )
+
+    self.SidebarWidth = math.max(
+        70,
+        validNumber(config.SidebarWidth, 170)
+    )
+
+    self.PlayerCardHeight = math.max(
+        44,
+        validNumber(config.PlayerCardHeight, 60)
+    )
+
+    self.NotificationWidth = math.max(
+        100,
+        validNumber(config.NotificationWidth, 290)
     )
 
     self.NotificationLimit = math.max(
         1,
-        math.floor(numberOr(config.NotificationLimit, 3))
+        math.floor(validNumber(config.NotificationLimit, 3))
     )
 
     self.DiscordLink = tostring(
@@ -614,7 +694,7 @@ function Library.new(config)
 
     self.Draggable = config.Draggable ~= false
 
-    self._currentFontFamily = FONT_FAMILIES[config.Font]
+    self._fontFamily = FontFamilies[config.Font]
         and config.Font
         or "Gotham"
 
@@ -628,11 +708,12 @@ function Library.new(config)
     self._hidden = false
     self._minimized = false
     self._maximized = false
-
     self._wasMaximizedBeforeMinimize = false
+
     self._activeTab = nil
     self._settingsTab = nil
     self._modal = nil
+    self._windowTween = nil
 
     local viewport = getViewport()
 
@@ -641,25 +722,29 @@ function Library.new(config)
 
     self._normalWidth = math.max(
         180,
-        requestedSize.X.Scale * viewport.X + requestedSize.X.Offset
+        requestedSize.X.Scale * viewport.X
+            + requestedSize.X.Offset
     )
 
     self._normalHeight = math.max(
         120,
-        requestedSize.Y.Scale * viewport.Y + requestedSize.Y.Offset
+        requestedSize.Y.Scale * viewport.Y
+            + requestedSize.Y.Offset
     )
 
     local minimizedSize = config.MinimizedSize
         or UDim2.fromOffset(180, 44)
 
-    self._minimizedWidth = math.max(
+    self._minWidth = math.max(
         120,
-        minimizedSize.X.Scale * viewport.X + minimizedSize.X.Offset
+        minimizedSize.X.Scale * viewport.X
+            + minimizedSize.X.Offset
     )
 
-    self._minimizedHeight = math.max(
+    self._minHeight = math.max(
         36,
-        minimizedSize.Y.Scale * viewport.Y + minimizedSize.Y.Offset
+        minimizedSize.Y.Scale * viewport.Y
+            + minimizedSize.Y.Offset
     )
 
     self:_build(config)
@@ -671,22 +756,34 @@ function Library.new(config)
             return
         end
 
-        self:_clampWindow()
+        self:_applyWindowBounds(false)
 
         if not self._activeTab and self._settingsTab then
             self:_selectTab(self._settingsTab)
         end
+
+        -- Animação inicial discreta.
+        local finalPosition = self.Main.Position
+
+        self.Main.Position = UDim2.fromOffset(
+            finalPosition.X.Offset,
+            finalPosition.Y.Offset + 18
+        )
+
+        self:_tween(self.Main, {
+            Position = finalPosition,
+        }, 0.25)
     end)
 
     return self
 end
 
---// Construção da janela
+--// Build
 
 function Library:_build(config)
     local playerGui = Player:WaitForChild("PlayerGui")
 
-    self.ScreenGui = create("ScreenGui", {
+    self.ScreenGui = make("ScreenGui", {
         Name = "Kingdom_" .. tostring(math.random(100000, 999999)),
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
@@ -695,29 +792,29 @@ function Library:_build(config)
     })
 
     local viewport = getViewport()
-    local initialPosition = config.Position
+    local requestedPosition = config.Position
 
-    local initialX
-    local initialY
+    local x
+    local y
 
-    if initialPosition then
-        initialX = initialPosition.X.Scale * viewport.X
-            + initialPosition.X.Offset
+    if requestedPosition then
+        x = requestedPosition.X.Scale * viewport.X
+            + requestedPosition.X.Offset
 
-        initialY = initialPosition.Y.Scale * viewport.Y
-            + initialPosition.Y.Offset
+        y = requestedPosition.Y.Scale * viewport.Y
+            + requestedPosition.Y.Offset
     else
-        initialX = (viewport.X - self._normalWidth) / 2
-        initialY = (viewport.Y - self._normalHeight) / 2
+        x = (viewport.X - self._normalWidth) / 2
+        y = (viewport.Y - self._normalHeight) / 2
     end
 
-    self.Main = create("Frame", {
+    self.Main = make("Frame", {
         Name = "Main",
         Size = UDim2.fromOffset(
             self._normalWidth,
             self._normalHeight
         ),
-        Position = UDim2.fromOffset(initialX, initialY),
+        Position = UDim2.fromOffset(x, y),
         BackgroundColor3 = self.BackgroundColor,
         BorderSizePixel = 0,
         ClipsDescendants = true,
@@ -725,15 +822,15 @@ function Library:_build(config)
         Parent = self.ScreenGui,
     })
 
-    corner(self.Main, 6)
+    addCorner(self.Main, 6)
 
-    stroke(
+    addStroke(
         self.Main,
         self.StrokeColor,
         config.StrokeThickness or 1
     )
 
-    self.TitleBar = create("Frame", {
+    self.TitleBar = make("Frame", {
         Name = "TitleBar",
         Size = UDim2.new(1, 0, 0, self.TopBarHeight),
         BackgroundTransparency = 1,
@@ -741,7 +838,8 @@ function Library:_build(config)
         Parent = self.Main,
     })
 
-    self.DragHandle = create("Frame", {
+    -- Área independente dos botões.
+    self.DragHandle = make("Frame", {
         Name = "DragHandle",
         Size = UDim2.new(1, -112, 1, 0),
         BackgroundTransparency = 1,
@@ -750,7 +848,7 @@ function Library:_build(config)
         Parent = self.TitleBar,
     })
 
-    local titleContainer = create("Frame", {
+    local titleContainer = make("Frame", {
         Size = UDim2.new(1, -16, 1, 0),
         Position = UDim2.fromOffset(12, 0),
         BackgroundTransparency = 1,
@@ -758,11 +856,11 @@ function Library:_build(config)
         Parent = self.DragHandle,
     })
 
-    create("UIListLayout", {
+    make("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
         VerticalAlignment = Enum.VerticalAlignment.Center,
-        Padding = UDim.new(0, 7),
         SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 7),
         Parent = titleContainer,
     })
 
@@ -772,21 +870,21 @@ function Library:_build(config)
         AutomaticSize = Enum.AutomaticSize.X,
         BackgroundTransparency = 1,
         Text = self.Title,
+        TextColor3 = Theme.Text,
         TextSize = 15,
-        TextColor3 = COLORS.Text,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         LayoutOrder = 1,
         Parent = titleContainer,
     }, "Medium")
 
-    create("UISizeConstraint", {
+    make("UISizeConstraint", {
         MaxSize = Vector2.new(180, math.huge),
         Parent = self.TitleLabel,
     })
 
     if self.ShowVersion then
-        self.Badge = create("Frame", {
+        self.Badge = make("Frame", {
             Size = UDim2.new(0, 0, 0, 17),
             AutomaticSize = Enum.AutomaticSize.X,
             BackgroundColor3 = self.VersionColor,
@@ -795,8 +893,8 @@ function Library:_build(config)
             Parent = titleContainer,
         })
 
-        corner(self.Badge, 4)
-        padding(self.Badge, 6, 6, 0, 0)
+        addCorner(self.Badge, 4)
+        addPadding(self.Badge, 6, 6, 0, 0)
 
         self.BadgeText = self:_text("TextLabel", {
             Size = UDim2.new(0, 0, 1, 0),
@@ -809,11 +907,11 @@ function Library:_build(config)
         }, "Bold")
     end
 
-    local function titleButton(name, text, x, textSize)
-        return self:_text("TextButton", {
+    local function titleButton(name, text, offset, textSize)
+        local button = self:_text("TextButton", {
             Name = name,
             Size = UDim2.fromOffset(32, 32),
-            Position = UDim2.new(1, x, 0.5, -16),
+            Position = UDim2.new(1, offset, 0.5, -16),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Text = text,
@@ -823,6 +921,20 @@ function Library:_build(config)
             Selectable = false,
             Parent = self.TitleBar,
         }, "Bold")
+
+        self:_track(button.MouseEnter:Connect(function()
+            self:_tween(button, {
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+            }, 0.12)
+        end))
+
+        self:_track(button.MouseLeave:Connect(function()
+            self:_tween(button, {
+                TextColor3 = Color3.fromRGB(200, 200, 200),
+            }, 0.12)
+        end))
+
+        return button
     end
 
     self.MinimizeButton = titleButton(
@@ -858,7 +970,7 @@ function Library:_build(config)
         self:_openCloseModal()
     end))
 
-    self.Divider = create("Frame", {
+    self.Divider = make("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
         Position = UDim2.fromOffset(0, self.TopBarHeight),
         BackgroundColor3 = self.DividerColor,
@@ -866,7 +978,7 @@ function Library:_build(config)
         Parent = self.Main,
     })
 
-    self.Body = create("Frame", {
+    self.Body = make("Frame", {
         Name = "Body",
         Size = UDim2.new(
             1,
@@ -883,7 +995,7 @@ function Library:_build(config)
         Parent = self.Main,
     })
 
-    self.Sidebar = create("Frame", {
+    self.Sidebar = make("Frame", {
         Name = "Sidebar",
         Size = UDim2.new(0, self.SidebarWidth, 1, 0),
         BackgroundTransparency = 1,
@@ -891,7 +1003,7 @@ function Library:_build(config)
         Parent = self.Body,
     })
 
-    create("Frame", {
+    make("Frame", {
         Size = UDim2.new(0, 1, 1, 0),
         Position = UDim2.new(1, 0, 0, 0),
         BackgroundColor3 = self.DividerColor,
@@ -899,7 +1011,7 @@ function Library:_build(config)
         Parent = self.Sidebar,
     })
 
-    self.TabList = create("ScrollingFrame", {
+    self.TabList = make("ScrollingFrame", {
         Name = "TabList",
         Size = UDim2.new(1, 0, 1, -self.PlayerCardHeight),
         BackgroundTransparency = 1,
@@ -908,20 +1020,20 @@ function Library:_build(config)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollingDirection = Enum.ScrollingDirection.Y,
         ScrollBarThickness = 3,
-        ScrollBarImageColor3 = COLORS.Border,
+        ScrollBarImageColor3 = Theme.Border,
         Parent = self.Sidebar,
     })
 
-    create("UIListLayout", {
+    make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
         SortOrder = Enum.SortOrder.LayoutOrder,
         Padding = UDim.new(0, 4),
         Parent = self.TabList,
     })
 
-    padding(self.TabList, 8, 8, 8, 8)
+    addPadding(self.TabList, 8, 8, 8, 8)
 
-    self.PlayerCard = create("Frame", {
+    self.PlayerCard = make("Frame", {
         Name = "PlayerCard",
         Size = UDim2.new(1, 0, 0, self.PlayerCardHeight),
         Position = UDim2.new(
@@ -934,17 +1046,17 @@ function Library:_build(config)
         Parent = self.Sidebar,
     })
 
-    create("Frame", {
+    make("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
         BackgroundColor3 = self.DividerColor,
         BorderSizePixel = 0,
         Parent = self.PlayerCard,
     })
 
-    self.Avatar = create("ImageLabel", {
+    self.Avatar = make("ImageLabel", {
         Size = UDim2.fromOffset(36, 36),
         Position = UDim2.new(0, 8, 0.5, -18),
-        BackgroundColor3 = COLORS.Component,
+        BackgroundColor3 = Theme.Component,
         BorderSizePixel = 0,
         Image = (
             "rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"
@@ -952,33 +1064,33 @@ function Library:_build(config)
         Parent = self.PlayerCard,
     })
 
-    corner(self.Avatar, 18)
+    addCorner(self.Avatar, 18)
 
-    self.PlayerName = self:_text("TextLabel", {
+    self.DisplayName = self:_text("TextLabel", {
         Size = UDim2.new(1, -58, 0, 18),
         Position = UDim2.new(0, 52, 0.5, -18),
         BackgroundTransparency = 1,
         Text = Player.DisplayName,
-        TextColor3 = COLORS.Text,
+        TextColor3 = Theme.Text,
         TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = self.PlayerCard,
     }, "Medium")
 
-    self.PlayerUsername = self:_text("TextLabel", {
+    self.Username = self:_text("TextLabel", {
         Size = UDim2.new(1, -58, 0, 16),
         Position = UDim2.new(0, 52, 0.5, 0),
         BackgroundTransparency = 1,
         Text = "@" .. Player.Name,
-        TextColor3 = COLORS.Muted,
+        TextColor3 = Theme.Muted,
         TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = self.PlayerCard,
     })
 
-    self.Content = create("Frame", {
+    self.Content = make("Frame", {
         Name = "Content",
         Size = UDim2.new(1, -self.SidebarWidth, 1, 0),
         Position = UDim2.fromOffset(self.SidebarWidth, 0),
@@ -987,7 +1099,7 @@ function Library:_build(config)
         Parent = self.Body,
     })
 
-    self.MinimizedBar = create("Frame", {
+    self.MinimizedBar = make("Frame", {
         Name = "MinimizedBar",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
@@ -995,7 +1107,8 @@ function Library:_build(config)
         Parent = self.Main,
     })
 
-    self.MinimizedDragHandle = create("Frame", {
+    self.MinimizedDragHandle = make("Frame", {
+        Name = "DragHandle",
         Size = UDim2.new(1, -38, 1, 0),
         BackgroundTransparency = 1,
         Active = true,
@@ -1031,7 +1144,7 @@ function Library:_build(config)
         Position = UDim2.new(1, -34, 0.5, -15),
         BackgroundTransparency = 1,
         Text = "+",
-        TextColor3 = COLORS.Text,
+        TextColor3 = Theme.Text,
         TextSize = 16,
         AutoButtonColor = false,
         Parent = self.MinimizedBar,
@@ -1048,21 +1161,23 @@ function Library:_build(config)
 
     self:_track(
         self.Main:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-            self:_updateResponsiveLayout()
+            self:_layout()
         end)
     )
 
     self:_track(
         self.ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-            self:_clampWindow()
-            self:_resizeNotificationContainer()
+            if not self._destroyed then
+                self:_applyWindowBounds(false)
+                self:_resizeNotificationContainer()
+            end
         end)
     )
 
     self:_buildNotifications()
 end
 
---// Controles da janela
+--// Window controls
 
 function Library:Minimize()
     if self._destroyed or self._minimized then
@@ -1077,7 +1192,7 @@ function Library:Minimize()
     self.Body.Visible = false
     self.MinimizedBar.Visible = true
 
-    self:_clampWindow()
+    self:_applyWindowBounds(true)
 end
 
 function Library:Restore()
@@ -1095,7 +1210,7 @@ function Library:Restore()
 
     self.MaximizeButton.Text = self._maximized and "▣" or "▢"
 
-    self:_clampWindow()
+    self:_applyWindowBounds(true)
 end
 
 function Library:ToggleMinimize()
@@ -1112,7 +1227,11 @@ function Library:ToggleMaximize()
     end
 
     if not self._maximized then
-        self._normalPosition = self.Main.AbsolutePosition
+        self._normalPosition = Vector2.new(
+            self.Main.Position.X.Offset,
+            self.Main.Position.Y.Offset
+        )
+
         self._maximized = true
         self.MaximizeButton.Text = "▣"
     else
@@ -1127,11 +1246,7 @@ function Library:ToggleMaximize()
         end
     end
 
-    self:_clampWindow()
-end
-
-function Library:_toggleMaximize()
-    self:ToggleMaximize()
+    self:_applyWindowBounds(true)
 end
 
 function Library:_minimize()
@@ -1140,6 +1255,10 @@ end
 
 function Library:_restore()
     self:Restore()
+end
+
+function Library:_toggleMaximize()
+    self:ToggleMaximize()
 end
 
 function Library:Hide()
@@ -1168,7 +1287,7 @@ function Library:ToggleVisibility()
     end
 end
 
---// Modal
+--// Close modal
 
 function Library:_openCloseModal()
     if self._destroyed or self._modal then
@@ -1177,11 +1296,11 @@ function Library:_openCloseModal()
 
     local scope = self._scope:Child()
 
-    local overlay = create("Frame", {
+    local overlay = make("Frame", {
         Name = "CloseModal",
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = Color3.new(0, 0, 0),
-        BackgroundTransparency = 0.4,
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Active = true,
         ZIndex = 50,
@@ -1190,7 +1309,7 @@ function Library:_openCloseModal()
 
     self._modal = overlay
 
-    local card = create("Frame", {
+    local card = make("Frame", {
         Size = UDim2.new(1, -24, 0, 150),
         Position = UDim2.fromScale(0.5, 0.5),
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1200,20 +1319,20 @@ function Library:_openCloseModal()
         Parent = overlay,
     })
 
-    create("UISizeConstraint", {
+    make("UISizeConstraint", {
         MaxSize = Vector2.new(340, 150),
         Parent = card,
     })
 
-    corner(card, 7)
-    stroke(card, self.StrokeColor)
+    addCorner(card, 7)
+    addStroke(card, self.StrokeColor)
 
     self:_text("TextLabel", {
         Size = UDim2.new(1, -24, 0, 65),
         Position = UDim2.fromOffset(12, 12),
         BackgroundTransparency = 1,
         Text = "Você realmente deseja fechar o script?",
-        TextColor3 = COLORS.Text,
+        TextColor3 = Theme.Text,
         TextSize = 14,
         TextWrapped = true,
         ZIndex = 52,
@@ -1246,8 +1365,12 @@ function Library:_openCloseModal()
         Parent = card,
     }, "Medium")
 
-    corner(cancel, 4)
-    corner(confirm, 4)
+    addCorner(cancel, 4)
+    addCorner(confirm, 4)
+
+    self:_tween(overlay, {
+        BackgroundTransparency = 0.4,
+    }, 0.15)
 
     scope:Track(cancel.MouseButton1Click:Connect(function()
         self._modal = nil
@@ -1260,10 +1383,10 @@ function Library:_openCloseModal()
     end))
 end
 
---// Notificações
+--// Notifications
 
 function Library:_buildNotifications()
-    self.NotifContainer = create("Frame", {
+    self.NotifContainer = make("Frame", {
         Name = "Notifications",
         Size = UDim2.new(0, self.NotificationWidth, 1, 0),
         Position = UDim2.new(
@@ -1276,7 +1399,7 @@ function Library:_buildNotifications()
         Parent = self.ScreenGui,
     })
 
-    self.NotifLayout = create("UIListLayout", {
+    self.NotifLayout = make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
         HorizontalAlignment = Enum.HorizontalAlignment.Right,
         VerticalAlignment = Enum.VerticalAlignment.Top,
@@ -1285,7 +1408,7 @@ function Library:_buildNotifications()
         Parent = self.NotifContainer,
     })
 
-    padding(self.NotifContainer, 8, 8, 10, 10)
+    addPadding(self.NotifContainer, 8, 8, 10, 10)
 
     self._notificationPosition = "Superior Direito"
     self:_resizeNotificationContainer()
@@ -1296,7 +1419,7 @@ function Library:_resizeNotificationContainer()
         return
     end
 
-    local viewport = self:_viewportSize()
+    local viewport = self:_viewport()
 
     local width = math.min(
         self.NotificationWidth,
@@ -1305,10 +1428,9 @@ function Library:_resizeNotificationContainer()
 
     self.NotifContainer.Size = UDim2.new(0, width, 1, 0)
 
-    local isLeft =
-        self._notificationPosition == "Inferior Esquerdo"
+    local left = self._notificationPosition == "Inferior Esquerdo"
 
-    self.NotifContainer.Position = isLeft
+    self.NotifContainer.Position = left
         and UDim2.fromOffset(0, 0)
         or UDim2.new(1, -width, 0, 0)
 end
@@ -1322,7 +1444,7 @@ function Library:SetNotificationPosition(position)
 
     if not valid[position] then
         warn(
-            "[Kingdom] Posição de notificação inválida: "
+            "[Kingdom] Posição inválida: "
             .. tostring(position)
         )
 
@@ -1361,31 +1483,33 @@ function Library:Notify(config)
         end
     end
 
-    local card = create("Frame", {
+    local card = make("Frame", {
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundColor3 = self.BackgroundColor,
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Parent = self.NotifContainer,
     })
 
-    corner(card, 6)
-    stroke(card, self.StrokeColor)
-    padding(card, 12, 12, 10, 10)
+    addCorner(card, 6)
+    addStroke(card, self.StrokeColor)
+    addPadding(card, 12, 12, 10, 10)
 
-    create("UIListLayout", {
+    make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
         SortOrder = Enum.SortOrder.LayoutOrder,
         Padding = UDim.new(0, 4),
         Parent = card,
     })
 
-    self:_text("TextLabel", {
+    local title = self:_text("TextLabel", {
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundTransparency = 1,
         Text = tostring(config.Title or "Notificação"),
-        TextColor3 = COLORS.Text,
+        TextColor3 = Theme.Text,
+        TextTransparency = 1,
         TextSize = 13,
         TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -1393,15 +1517,17 @@ function Library:Notify(config)
         Parent = card,
     }, "Bold")
 
-    local description = tostring(config.Description or "")
+    local descriptionText = tostring(config.Description or "")
+    local description
 
-    if description ~= "" then
-        self:_text("TextLabel", {
+    if descriptionText ~= "" then
+        description = self:_text("TextLabel", {
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
-            Text = description,
-            TextColor3 = COLORS.Muted,
+            Text = descriptionText,
+            TextColor3 = Theme.Muted,
+            TextTransparency = 1,
             TextSize = 11,
             TextWrapped = true,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -1412,9 +1538,23 @@ function Library:Notify(config)
 
     table.insert(self._notifications, card)
 
+    self:_tween(card, {
+        BackgroundTransparency = 0,
+    }, 0.2)
+
+    self:_tween(title, {
+        TextTransparency = 0,
+    }, 0.2)
+
+    if description then
+        self:_tween(description, {
+            TextTransparency = 0,
+        }, 0.2)
+    end
+
     local duration = math.max(
         0,
-        numberOr(config.Duration, 3)
+        validNumber(config.Duration, 3)
     )
 
     task.delay(duration, function()
@@ -1424,15 +1564,39 @@ function Library:Notify(config)
             table.remove(self._notifications, index)
         end
 
-        if card.Parent then
-            card:Destroy()
+        if not card.Parent then
+            return
         end
+
+        if self._destroyed then
+            return
+        end
+
+        self:_tween(card, {
+            BackgroundTransparency = 1,
+        }, 0.15)
+
+        self:_tween(title, {
+            TextTransparency = 1,
+        }, 0.15)
+
+        if description then
+            self:_tween(description, {
+                TextTransparency = 1,
+            }, 0.15)
+        end
+
+        task.delay(0.18, function()
+            if card.Parent then
+                card:Destroy()
+            end
+        end)
     end)
 
     return card
 end
 
---// FPS e ping
+--// Stats
 
 function Library:_startStatsUpdater()
     local frames = 0
@@ -1467,12 +1631,14 @@ function Library:_startStatsUpdater()
     end)
 end
 
---// Seleção de abas
+--// Tabs
 
 function Library:_selectTab(tab)
     if self._destroyed or not tab or tab._destroyed then
         return
     end
+
+    self._activeTab = tab
 
     for _, other in ipairs(self._tabOrder) do
         if not other._destroyed then
@@ -1480,22 +1646,15 @@ function Library:_selectTab(tab)
 
             other._page.Visible = active
 
-            other._button.BackgroundTransparency =
-                active and 0 or 1
-
-            other._button.BackgroundColor3 =
-                Color3.fromRGB(70, 70, 70)
-
-            other._button.TextColor3 = active
-                and COLORS.Text
-                or Color3.fromRGB(170, 170, 170)
+            self:_tween(other._button, {
+                BackgroundTransparency = active and 0 or 1,
+                TextColor3 = active
+                    and Theme.Text
+                    or Color3.fromRGB(170, 170, 170),
+            }, 0.15)
         end
     end
-
-    self._activeTab = tab
 end
-
---// Criação de abas
 
 function Library:CreateTab(config, isSettings)
     assert(
@@ -1513,19 +1672,16 @@ function Library:CreateTab(config, isSettings)
 
     local tab = {
         Name = name,
-
         _library = self,
         _scope = self._scope:Child(),
-
         _destroyed = false,
-        _isSettings = isSettings == true,
         _nextOrder = 0,
     }
 
     local button = self:_text("TextButton", {
         Name = "Tab_" .. name,
         Size = UDim2.new(1, 0, 0, 34),
-        BackgroundColor3 = Color3.fromRGB(70, 70, 70),
+        BackgroundColor3 = Color3.fromRGB(75, 75, 75),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Text = name,
@@ -1538,10 +1694,33 @@ function Library:CreateTab(config, isSettings)
         Parent = self.TabList,
     }, "Medium")
 
-    corner(button, 4)
-    padding(button, 8, 8, 0, 0)
+    addCorner(button, 4)
+    addPadding(button, 8, 8, 0, 0)
 
-    local page = create("ScrollingFrame", {
+    -- Gradiente restaurado.
+    make("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(
+                0,
+                Color3.fromRGB(160, 160, 160)
+            ),
+
+            ColorSequenceKeypoint.new(
+                1,
+                Color3.fromRGB(255, 255, 255)
+            ),
+        }),
+
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+
+        Rotation = 0,
+        Parent = button,
+    })
+
+    local page = make("ScrollingFrame", {
         Name = "Page_" .. name,
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
@@ -1550,12 +1729,12 @@ function Library:CreateTab(config, isSettings)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollingDirection = Enum.ScrollingDirection.Y,
         ScrollBarThickness = 4,
-        ScrollBarImageColor3 = COLORS.Border,
+        ScrollBarImageColor3 = Theme.Border,
         Visible = false,
         Parent = self.Content,
     })
 
-    create("UIListLayout", {
+    make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
         HorizontalAlignment = Enum.HorizontalAlignment.Center,
         SortOrder = Enum.SortOrder.LayoutOrder,
@@ -1563,7 +1742,7 @@ function Library:CreateTab(config, isSettings)
         Parent = page,
     })
 
-    padding(page, 10, 10, 10, 10)
+    addPadding(page, 10, 10, 10, 10)
 
     tab._button = button
     tab._page = page
@@ -1576,6 +1755,22 @@ function Library:CreateTab(config, isSettings)
         tab:Select()
     end))
 
+    tab._scope:Track(button.MouseEnter:Connect(function()
+        if self._activeTab ~= tab then
+            self:_tween(button, {
+                TextColor3 = Theme.Text,
+            }, 0.12)
+        end
+    end))
+
+    tab._scope:Track(button.MouseLeave:Connect(function()
+        if self._activeTab ~= tab then
+            self:_tween(button, {
+                TextColor3 = Color3.fromRGB(170, 170, 170),
+            }, 0.12)
+        end
+    end))
+
     function tab:Select()
         self._library:_selectTab(self)
     end
@@ -1585,7 +1780,7 @@ function Library:CreateTab(config, isSettings)
         return self._nextOrder
     end
 
-    --// Base dos componentes
+    --// Base row
 
     function tab:_row(componentConfig, defaultName, rightWidth)
         assert(
@@ -1610,37 +1805,34 @@ function Library:CreateTab(config, isSettings)
         )
 
         local hasDescription = description ~= ""
-        local height = hasDescription and 52 or 38
+        local height = hasDescription and 52 or 40
 
-        local row = create("Frame", {
+        local row = make("Frame", {
             Name = tostring(componentConfig.Name or title),
             Size = UDim2.new(1, 0, 0, height),
-            BackgroundColor3 = COLORS.Component,
+            BackgroundColor3 = Theme.Component,
             BorderSizePixel = 0,
             LayoutOrder = self:_order(),
             Parent = self._page,
         })
 
-        corner(row, 4)
-        stroke(row, lib.DividerColor)
-
-        local availableRight = rightWidth or 0
+        addCorner(row, 5)
 
         local titleLabel = lib:_text("TextLabel", {
             Size = UDim2.new(
                 1,
-                -(24 + availableRight),
+                -(24 + (rightWidth or 0)),
                 0,
                 18
             ),
             Position = UDim2.fromOffset(
                 12,
-                hasDescription and 5 or 10
+                hasDescription and 5 or 11
             ),
             BackgroundTransparency = 1,
             Text = title,
-            TextColor3 = COLORS.Text,
-            TextSize = 13,
+            TextColor3 = Theme.Text,
+            TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = row,
@@ -1650,7 +1842,7 @@ function Library:CreateTab(config, isSettings)
             lib:_text("TextLabel", {
                 Size = UDim2.new(
                     1,
-                    -(24 + availableRight),
+                    -(24 + (rightWidth or 0)),
                     0,
                     16
                 ),
@@ -1672,19 +1864,20 @@ function Library:CreateTab(config, isSettings)
         return row, scope, height, titleLabel
     end
 
-    --// Botão
+    --// Button
 
     function tab:CreateButton(componentConfig)
         componentConfig = componentConfig or {}
 
         local lib = self._library
+
         local row, scope = self:_row(
             componentConfig,
             "Button",
             0
         )
 
-        local hit = create("TextButton", {
+        local hit = make("TextButton", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
             Text = "",
@@ -1694,13 +1887,13 @@ function Library:CreateTab(config, isSettings)
 
         scope:Track(hit.MouseEnter:Connect(function()
             lib:_tween(row, {
-                BackgroundColor3 = COLORS.ComponentHover,
+                BackgroundColor3 = Theme.ComponentHover,
             }, 0.12)
         end))
 
         scope:Track(hit.MouseLeave:Connect(function()
             lib:_tween(row, {
-                BackgroundColor3 = COLORS.Component,
+                BackgroundColor3 = Theme.Component,
             }, 0.12)
         end))
 
@@ -1729,31 +1922,31 @@ function Library:CreateTab(config, isSettings)
 
         local state = componentConfig.Default == true
 
-        local switch = create("Frame", {
+        local switch = make("Frame", {
             Size = UDim2.fromOffset(36, 18),
             Position = UDim2.new(1, -46, 0.5, -9),
             BackgroundColor3 = state
-                and COLORS.Enabled
-                or COLORS.Disabled,
+                and Theme.Enabled
+                or Theme.Disabled,
             BorderSizePixel = 0,
             Parent = row,
         })
 
-        corner(switch, 9)
+        addCorner(switch, 9)
 
-        local knob = create("Frame", {
+        local knob = make("Frame", {
             Size = UDim2.fromOffset(14, 14),
             Position = state
                 and UDim2.new(1, -16, 0.5, -7)
                 or UDim2.new(0, 2, 0.5, -7),
-            BackgroundColor3 = COLORS.Text,
+            BackgroundColor3 = Theme.Text,
             BorderSizePixel = 0,
             Parent = switch,
         })
 
-        corner(knob, 7)
+        addCorner(knob, 7)
 
-        local hit = create("TextButton", {
+        local hit = make("TextButton", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
             Text = "",
@@ -1775,15 +1968,15 @@ function Library:CreateTab(config, isSettings)
 
             lib:_tween(switch, {
                 BackgroundColor3 = state
-                    and COLORS.Enabled
-                    or COLORS.Disabled,
-            })
+                    and Theme.Enabled
+                    or Theme.Disabled,
+            }, 0.15)
 
             lib:_tween(knob, {
                 Position = state
                     and UDim2.new(1, -16, 0.5, -7)
                     or UDim2.new(0, 2, 0.5, -7),
-            })
+            }, 0.15)
 
             if not silent then
                 safeCall(
@@ -1807,7 +2000,7 @@ function Library:CreateTab(config, isSettings)
         return control
     end
 
-    --// Dropdown e multi-dropdown
+    --// Dropdown and MultiDropdown
 
     local function createDropdown(tabObject, componentConfig, multi)
         componentConfig = componentConfig or {}
@@ -1818,7 +2011,7 @@ function Library:CreateTab(config, isSettings)
             tabObject:_row(
                 componentConfig,
                 multi and "Multi-Dropdown" or "Dropdown",
-                22
+                0
             )
 
         row.ClipsDescendants = true
@@ -1827,74 +2020,90 @@ function Library:CreateTab(config, isSettings)
         local selected
         local selectedSet = {}
         local open = false
-
         local optionScope
         local optionButtons = {}
+        local resizeTween
 
         if multi then
-            for _, value in ipairs(componentConfig.Default or {}) do
-                if containsOption(options, value) then
-                    selectedSet[value] = true
+            if type(componentConfig.Default) == "table" then
+                for _, value in ipairs(componentConfig.Default) do
+                    if contains(options, value) then
+                        selectedSet[value] = true
+                    end
                 end
             end
         else
-            selected = containsOption(
-                options,
-                componentConfig.Default
-            )
+            selected = contains(options, componentConfig.Default)
                 and componentConfig.Default
                 or options[1]
         end
 
-        local originalTitle = titleLabel.Text
+        -- Nome à esquerda, valor em uma caixa à direita.
+        titleLabel.Size = UDim2.new(0.46, -12, 0, 18)
 
-        local arrow = lib:_text("TextLabel", {
-            Size = UDim2.fromOffset(20, headerHeight),
-            Position = UDim2.new(1, -24, 0, 0),
-            BackgroundTransparency = 1,
-            Text = "+",
-            TextColor3 = COLORS.Muted,
-            TextSize = 16,
-            Parent = row,
-        }, "Bold")
-
-        local hit = create("TextButton", {
-            Size = UDim2.new(1, 0, 0, headerHeight),
-            BackgroundTransparency = 1,
+        local field = make("TextButton", {
+            Name = "DropdownField",
+            Size = UDim2.new(0.44, 0, 0, 30),
+            Position = UDim2.new(1, -8, 0, 5),
+            AnchorPoint = Vector2.new(1, 0),
+            BackgroundColor3 = Theme.Field,
+            BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
             Parent = row,
         })
 
-        -- Cada dropdown possui seu próprio ScrollingFrame.
-        local list = create("ScrollingFrame", {
+        addCorner(field, 5)
+
+        local valueLabel = lib:_text("TextLabel", {
+            Size = UDim2.new(1, -30, 1, 0),
+            Position = UDim2.fromOffset(10, 0),
+            BackgroundTransparency = 1,
+            Text = "",
+            TextColor3 = Color3.fromRGB(220, 220, 220),
+            TextSize = 12,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = field,
+        })
+
+        local arrow = lib:_text("TextLabel", {
+            Size = UDim2.fromOffset(20, 20),
+            Position = UDim2.new(1, -24, 0.5, -10),
+            BackgroundTransparency = 1,
+            Text = "⌄",
+            TextColor3 = Theme.Muted,
+            TextSize = 17,
+            Parent = field,
+        })
+
+        local list = make("ScrollingFrame", {
             Name = "OptionsList",
-            Size = UDim2.new(1, 0, 0, 0),
-            Position = UDim2.fromOffset(0, headerHeight),
-
-            BackgroundColor3 = COLORS.Nested,
+            Size = UDim2.new(1, -16, 0, 0),
+            Position = UDim2.fromOffset(8, headerHeight),
+            BackgroundColor3 = Theme.DropdownList,
             BorderSizePixel = 0,
-
             CanvasSize = UDim2.fromOffset(0, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
-
             ScrollingEnabled = true,
             ScrollingDirection = Enum.ScrollingDirection.Y,
             VerticalScrollBarPosition =
                 Enum.VerticalScrollBarPosition.Right,
-
             ScrollBarThickness = 5,
             ScrollBarImageColor3 = Color3.fromRGB(110, 110, 110),
-
             Visible = false,
             Parent = row,
         })
 
-        create("UIListLayout", {
+        addCorner(list, 4)
+
+        make("UIListLayout", {
             FillDirection = Enum.FillDirection.Vertical,
             SortOrder = Enum.SortOrder.LayoutOrder,
             Parent = list,
         })
+
+        lib:_hover(scope, field, Theme.Field, Theme.FieldHover)
 
         local function getMultiValues()
             local values = {}
@@ -1909,8 +2118,6 @@ function Library:CreateTab(config, isSettings)
         end
 
         local function updateDisplay()
-            local valueText
-
             if multi then
                 local values = getMultiValues()
                 local strings = {}
@@ -1919,16 +2126,14 @@ function Library:CreateTab(config, isSettings)
                     table.insert(strings, tostring(value))
                 end
 
-                valueText = #strings > 0
+                valueLabel.Text = #strings > 0
                     and table.concat(strings, ", ")
                     or "Nenhum"
             else
-                valueText = selected ~= nil
+                valueLabel.Text = selected ~= nil
                     and tostring(selected)
                     or "Nenhum"
             end
-
-            titleLabel.Text = originalTitle .. ": " .. valueText
 
             for option, optionButton in pairs(optionButtons) do
                 if optionButton.Parent then
@@ -1941,30 +2146,51 @@ function Library:CreateTab(config, isSettings)
                     end
 
                     optionButton.TextColor3 = active
-                        and Color3.new(1, 1, 1)
-                        or Color3.fromRGB(190, 190, 190)
+                        and lib.AccentColor
+                        or Color3.fromRGB(195, 195, 195)
 
                     optionButton.BackgroundColor3 = active
-                        and Color3.fromRGB(62, 62, 62)
-                        or COLORS.Nested
+                        and Color3.fromRGB(45, 45, 46)
+                        or Theme.DropdownList
                 end
             end
         end
 
-        local function refreshHeight()
+        local function refreshHeight(animated)
             local listHeight = math.min(#options * 32, 160)
+            local targetHeight = headerHeight
 
-            list.Visible = open
-            list.Size = UDim2.new(1, 0, 0, listHeight)
+            if open then
+                targetHeight += listHeight + 8
+                list.Visible = true
+                list.Size = UDim2.new(1, -16, 0, listHeight)
+            end
 
-            row.Size = UDim2.new(
-                1,
-                0,
-                0,
-                headerHeight + (open and listHeight or 0)
-            )
+            if resizeTween then
+                resizeTween:Cancel()
+                resizeTween = nil
+            end
 
-            arrow.Text = open and "−" or "+"
+            if animated then
+                resizeTween = lib:_tween(row, {
+                    Size = UDim2.new(1, 0, 0, targetHeight),
+                }, 0.16)
+
+                if not open then
+                    task.delay(0.16, function()
+                        if row.Parent and not open then
+                            list.Visible = false
+                        end
+                    end)
+                end
+            else
+                row.Size = UDim2.new(1, 0, 0, targetHeight)
+                list.Visible = open
+            end
+
+            lib:_tween(arrow, {
+                Rotation = open and 180 or 0,
+            }, 0.16)
         end
 
         local control = {
@@ -1985,14 +2211,13 @@ function Library:CreateTab(config, isSettings)
 
                 if type(value) == "table" then
                     for _, item in ipairs(value) do
-                        if containsOption(options, item) then
+                        if contains(options, item) then
                             selectedSet[item] = true
                         end
                     end
                 end
             else
-                if value ~= nil
-                    and not containsOption(options, value) then
+                if value ~= nil and not contains(options, value) then
                     return false
                 end
 
@@ -2029,10 +2254,10 @@ function Library:CreateTab(config, isSettings)
             for index, option in ipairs(options) do
                 local optionButton = lib:_text("TextButton", {
                     Size = UDim2.new(1, -6, 0, 32),
-                    BackgroundColor3 = COLORS.Nested,
+                    BackgroundColor3 = Theme.DropdownList,
                     BorderSizePixel = 0,
                     Text = tostring(option),
-                    TextColor3 = COLORS.Text,
+                    TextColor3 = Theme.Text,
                     TextSize = 12,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2041,7 +2266,7 @@ function Library:CreateTab(config, isSettings)
                     Parent = list,
                 })
 
-                padding(optionButton, 10, 10, 0, 0)
+                addPadding(optionButton, 10, 10, 0, 0)
                 optionButtons[option] = optionButton
 
                 optionScope:Track(
@@ -2061,7 +2286,7 @@ function Library:CreateTab(config, isSettings)
                             selected = option
                             open = false
 
-                            refreshHeight()
+                            refreshHeight(true)
                             updateDisplay()
 
                             safeCall(
@@ -2074,7 +2299,7 @@ function Library:CreateTab(config, isSettings)
                 )
             end
 
-            refreshHeight()
+            refreshHeight(false)
             updateDisplay()
         end
 
@@ -2083,11 +2308,11 @@ function Library:CreateTab(config, isSettings)
 
             if multi then
                 for value in pairs(selectedSet) do
-                    if not containsOption(options, value) then
+                    if not contains(options, value) then
                         selectedSet[value] = nil
                     end
                 end
-            elseif not containsOption(options, selected) then
+            elseif not contains(options, selected) then
                 selected = options[1]
             end
 
@@ -2106,9 +2331,9 @@ function Library:CreateTab(config, isSettings)
             row:Destroy()
         end
 
-        scope:Track(hit.MouseButton1Click:Connect(function()
+        scope:Track(field.MouseButton1Click:Connect(function()
             open = not open
-            refreshHeight()
+            refreshHeight(true)
         end))
 
         rebuildOptions()
@@ -2141,28 +2366,28 @@ function Library:CreateTab(config, isSettings)
             Size = UDim2.new(0.35, 0, 0, 28),
             Position = UDim2.new(1, -8, 0.5, 0),
             AnchorPoint = Vector2.new(1, 0.5),
-            BackgroundColor3 = Color3.fromRGB(59, 59, 59),
+            BackgroundColor3 = Theme.Field,
             BorderSizePixel = 0,
             Text = tostring(componentConfig.Default or ""),
             PlaceholderText = tostring(
                 componentConfig.Placeholder or ""
             ),
-            PlaceholderColor3 = Color3.fromRGB(140, 140, 140),
-            TextColor3 = COLORS.Text,
+            PlaceholderColor3 = Theme.Muted,
+            TextColor3 = Theme.Text,
             TextSize = 11,
             TextTruncate = Enum.TextTruncate.AtEnd,
             ClearTextOnFocus = false,
             Parent = row,
         })
 
-        create("UISizeConstraint", {
+        make("UISizeConstraint", {
             MinSize = Vector2.new(48, 28),
             MaxSize = Vector2.new(92, 28),
             Parent = box,
         })
 
-        corner(box, 4)
-        padding(box, 4, 4, 0, 0)
+        addCorner(box, 4)
+        addPadding(box, 4, 4, 0, 0)
 
         scope:Track(box.FocusLost:Connect(function(enterPressed)
             safeCall(
@@ -2183,14 +2408,13 @@ function Library:CreateTab(config, isSettings)
 
         local lib = self._library
 
-        local minimum = numberOr(componentConfig.Min, 0)
-        local maximum = numberOr(componentConfig.Max, 100)
+        local minimum = validNumber(componentConfig.Min, 0)
+        local maximum = validNumber(componentConfig.Max, 100)
+        local step = validNumber(componentConfig.Step, 1)
 
         if maximum <= minimum then
             error("[Kingdom] Slider: Max deve ser maior que Min.")
         end
-
-        local step = numberOr(componentConfig.Step, 1)
 
         if step <= 0 then
             error("[Kingdom] Slider: Step deve ser maior que zero.")
@@ -2202,60 +2426,77 @@ function Library:CreateTab(config, isSettings)
             0
         )
 
-        row.Size = UDim2.new(1, 0, 0, height + 28)
-
-        -- Reserva espaço para o valor, evitando sobreposição.
-        titleLabel.Size = UDim2.new(1, -90, 0, 18)
+        -- Layout horizontal inspirado na imagem.
+        titleLabel.Size = UDim2.new(0.42, -12, 0, 18)
 
         local valueLabel = lib:_text("TextLabel", {
-            Size = UDim2.fromOffset(64, 18),
-            Position = UDim2.new(1, -74, 0, 9),
+            Size = UDim2.new(0.12, -4, 0, 18),
+            Position = UDim2.new(
+                0.42,
+                0,
+                0,
+                componentConfig.Description and 5 or 11
+            ),
             BackgroundTransparency = 1,
             Text = "",
-            TextColor3 = COLORS.Muted,
+            TextColor3 = Theme.Muted,
             TextSize = 11,
             TextXAlignment = Enum.TextXAlignment.Right,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = row,
         })
 
-        local track = create("Frame", {
-            Size = UDim2.new(1, -28, 0, 8),
-            Position = UDim2.new(0, 14, 1, -17),
-            BackgroundColor3 = Color3.fromRGB(75, 75, 75),
-            BorderSizePixel = 0,
+        -- Área de toque maior que a linha visível.
+        local trackHit = make("Frame", {
+            Name = "SliderHit",
+            Size = UDim2.new(0.42, -12, 0, 28),
+            Position = UDim2.new(
+                0.58,
+                0,
+                0,
+                componentConfig.Description and 0 or 6
+            ),
+            BackgroundTransparency = 1,
             Active = true,
             Parent = row,
         })
 
-        corner(track, 4)
+        local track = make("Frame", {
+            Size = UDim2.new(1, 0, 0, 4),
+            Position = UDim2.new(0, 0, 0.5, -2),
+            BackgroundColor3 = Theme.Track,
+            BorderSizePixel = 0,
+            Parent = trackHit,
+        })
 
-        local fill = create("Frame", {
+        addCorner(track, 2)
+
+        local fill = make("Frame", {
             Size = UDim2.fromScale(0, 1),
-            BackgroundColor3 = COLORS.Accent,
+            BackgroundColor3 = lib.AccentColor,
             BorderSizePixel = 0,
             Parent = track,
         })
 
-        corner(fill, 4)
+        addCorner(fill, 2)
 
-        local knob = create("Frame", {
+        local knob = make("Frame", {
             Size = UDim2.fromOffset(14, 14),
             Position = UDim2.fromScale(0, 0.5),
             AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundColor3 = COLORS.Accent,
+            BackgroundColor3 = lib.AccentColor,
             BorderSizePixel = 0,
             Parent = track,
         })
 
-        corner(knob, 7)
+        addCorner(knob, 7)
 
         local suffix = tostring(componentConfig.Suffix or "")
         local value = minimum
 
         local function normalize(number)
             number = math.clamp(
-                numberOr(number, minimum),
+                validNumber(number, minimum),
                 minimum,
                 maximum
             )
@@ -2289,8 +2530,8 @@ function Library:CreateTab(config, isSettings)
 
             fill.Size = UDim2.fromScale(relative, 1)
             knob.Position = UDim2.fromScale(relative, 0.5)
-
             valueLabel.Text = tostring(value) .. suffix
+
             row:SetAttribute("Value", value)
 
             if not silent then
@@ -2326,15 +2567,25 @@ function Library:CreateTab(config, isSettings)
 
         lib:_pointerDrag(
             scope,
-            track,
+            trackHit,
 
             function(input)
+                lib:_tween(knob, {
+                    Size = UDim2.fromOffset(17, 17),
+                }, 0.1)
+
                 updateFromInput(input)
                 return true
             end,
 
             function(input)
                 updateFromInput(input)
+            end,
+
+            function()
+                lib:_tween(knob, {
+                    Size = UDim2.fromOffset(14, 14),
+                }, 0.1)
             end
         )
 
@@ -2363,17 +2614,17 @@ function Library:CreateTab(config, isSettings)
             Size = UDim2.fromOffset(48, 28),
             Position = UDim2.new(1, -8, 0.5, 0),
             AnchorPoint = Vector2.new(1, 0.5),
-            BackgroundColor3 = Color3.fromRGB(60, 60, 60),
+            BackgroundColor3 = Theme.Field,
             BorderSizePixel = 0,
             Text = shortKey(currentKey),
-            TextColor3 = COLORS.Text,
+            TextColor3 = Theme.Text,
             TextSize = 10,
             TextTruncate = Enum.TextTruncate.AtEnd,
             AutoButtonColor = false,
             Parent = row,
         })
 
-        corner(bindButton, 4)
+        addCorner(bindButton, 4)
 
         local control = {
             Instance = row,
@@ -2464,23 +2715,23 @@ function Library:CreateTab(config, isSettings)
         return control
     end
 
-    --// Divisor
+    --// Divider
 
     function tab:CreateDivider(componentConfig)
         componentConfig = componentConfig or {}
 
         local lib = self._library
-        local nameText = tostring(componentConfig.Name or "Section")
+        local text = tostring(componentConfig.Name or "Section")
 
-        local row = create("Frame", {
-            Name = "Divider_" .. nameText,
+        local row = make("Frame", {
+            Name = "Divider_" .. text,
             Size = UDim2.new(1, 0, 0, 26),
             BackgroundTransparency = 1,
             LayoutOrder = self:_order(),
             Parent = self._page,
         })
 
-        create("Frame", {
+        make("Frame", {
             Size = UDim2.new(0.25, -4, 0, 1),
             Position = UDim2.new(0, 0, 0.5, 0),
             BackgroundColor3 = lib.DividerColor,
@@ -2492,14 +2743,14 @@ function Library:CreateTab(config, isSettings)
             Size = UDim2.new(0.5, 0, 1, 0),
             Position = UDim2.new(0.25, 0, 0, 0),
             BackgroundTransparency = 1,
-            Text = nameText,
-            TextColor3 = COLORS.Muted,
+            Text = text,
+            TextColor3 = Theme.Muted,
             TextSize = 11,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = row,
         }, "Bold")
 
-        create("Frame", {
+        make("Frame", {
             Size = UDim2.new(0.25, -4, 0, 1),
             Position = UDim2.new(0.75, 4, 0.5, 0),
             BackgroundColor3 = lib.DividerColor,
@@ -2510,7 +2761,7 @@ function Library:CreateTab(config, isSettings)
         return row
     end
 
-    --// Colorpicker moderno
+    --// Colorpicker
 
     function tab:CreateColorpicker(componentConfig)
         componentConfig = componentConfig or {}
@@ -2531,20 +2782,20 @@ function Library:CreateTab(config, isSettings)
 
         local hue, saturation, value = color:ToHSV()
         local open = false
+        local resizeTween
 
-        -- Prévia no cabeçalho.
-        local headerPreview = create("Frame", {
+        local headerPreview = make("Frame", {
             Size = UDim2.fromOffset(38, 20),
-            Position = UDim2.new(1, -48, 0, 9),
+            Position = UDim2.new(1, -48, 0, 10),
             BackgroundColor3 = color,
             BorderSizePixel = 0,
             Parent = row,
         })
 
-        corner(headerPreview, 4)
-        stroke(headerPreview, lib.DividerColor)
+        addCorner(headerPreview, 4)
+        addStroke(headerPreview, lib.DividerColor)
 
-        local hit = create("TextButton", {
+        local hit = make("TextButton", {
             Size = UDim2.new(1, 0, 0, headerHeight),
             BackgroundTransparency = 1,
             Text = "",
@@ -2554,7 +2805,7 @@ function Library:CreateTab(config, isSettings)
 
         local panelHeight = 158
 
-        local panel = create("Frame", {
+        local panel = make("Frame", {
             Name = "ColorPanel",
             Size = UDim2.new(1, -16, 0, panelHeight),
             Position = UDim2.fromOffset(8, headerHeight + 4),
@@ -2563,19 +2814,18 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
-        -- Área com prévia e seleção de saturação/brilho.
-        local colorArea = create("Frame", {
+        local colorArea = make("Frame", {
             Name = "ColorArea",
             Size = UDim2.new(1, 0, 0, 118),
-            BackgroundColor3 = COLORS.Nested,
+            BackgroundColor3 = Theme.DropdownList,
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = panel,
         })
 
-        corner(colorArea, 7)
+        addCorner(colorArea, 7)
 
-        local largePreview = create("Frame", {
+        local largePreview = make("Frame", {
             Name = "Preview",
             Size = UDim2.new(0.35, 0, 1, 0),
             BackgroundColor3 = color,
@@ -2583,7 +2833,7 @@ function Library:CreateTab(config, isSettings)
             Parent = colorArea,
         })
 
-        local saturationValueArea = create("Frame", {
+        local saturationValueArea = make("Frame", {
             Name = "SaturationValue",
             Size = UDim2.new(0.65, 0, 1, 0),
             Position = UDim2.new(0.35, 0, 0, 0),
@@ -2593,15 +2843,14 @@ function Library:CreateTab(config, isSettings)
             Parent = colorArea,
         })
 
-        -- Branco à esquerda e transparente à direita.
-        local whiteOverlay = create("Frame", {
+        local whiteOverlay = make("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundColor3 = Color3.new(1, 1, 1),
             BorderSizePixel = 0,
             Parent = saturationValueArea,
         })
 
-        create("UIGradient", {
+        make("UIGradient", {
             Transparency = NumberSequence.new({
                 NumberSequenceKeypoint.new(0, 0),
                 NumberSequenceKeypoint.new(1, 1),
@@ -2610,15 +2859,14 @@ function Library:CreateTab(config, isSettings)
             Parent = whiteOverlay,
         })
 
-        -- Transparente em cima e preto embaixo.
-        local blackOverlay = create("Frame", {
+        local blackOverlay = make("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             Parent = saturationValueArea,
         })
 
-        create("UIGradient", {
+        make("UIGradient", {
             Transparency = NumberSequence.new({
                 NumberSequenceKeypoint.new(0, 1),
                 NumberSequenceKeypoint.new(1, 0),
@@ -2627,7 +2875,7 @@ function Library:CreateTab(config, isSettings)
             Parent = blackOverlay,
         })
 
-        local svMarker = create("Frame", {
+        local svMarker = make("Frame", {
             Name = "Marker",
             Size = UDim2.fromOffset(16, 16),
             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2637,17 +2885,10 @@ function Library:CreateTab(config, isSettings)
             Parent = saturationValueArea,
         })
 
-        corner(svMarker, 8)
+        addCorner(svMarker, 8)
+        addStroke(svMarker, Color3.new(1, 1, 1), 2)
 
-        create("UIStroke", {
-            Color = Color3.new(1, 1, 1),
-            Thickness = 2,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Parent = svMarker,
-        })
-
-        -- Barra de tonalidade.
-        local hueBar = create("Frame", {
+        local hueBar = make("Frame", {
             Name = "HueBar",
             Size = UDim2.new(1, -20, 0, 18),
             Position = UDim2.fromOffset(10, 130),
@@ -2657,9 +2898,9 @@ function Library:CreateTab(config, isSettings)
             Parent = panel,
         })
 
-        corner(hueBar, 9)
+        addCorner(hueBar, 9)
 
-        create("UIGradient", {
+        make("UIGradient", {
             Color = ColorSequence.new({
                 ColorSequenceKeypoint.new(
                     0,
@@ -2699,7 +2940,7 @@ function Library:CreateTab(config, isSettings)
             Parent = hueBar,
         })
 
-        local hueMarker = create("Frame", {
+        local hueMarker = make("Frame", {
             Name = "Marker",
             Size = UDim2.fromOffset(22, 22),
             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2709,14 +2950,8 @@ function Library:CreateTab(config, isSettings)
             Parent = hueBar,
         })
 
-        corner(hueMarker, 11)
-
-        create("UIStroke", {
-            Color = Color3.new(1, 1, 1),
-            Thickness = 2,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Parent = hueMarker,
-        })
+        addCorner(hueMarker, 11)
+        addStroke(hueMarker, Color3.new(1, 1, 1), 2)
 
         local control = {
             Instance = row,
@@ -2829,7 +3064,6 @@ function Library:CreateTab(config, isSettings)
             end
 
             hue, saturation, value = newColor:ToHSV()
-
             refreshVisuals()
 
             if not silent then
@@ -2845,14 +3079,31 @@ function Library:CreateTab(config, isSettings)
 
         scope:Track(hit.MouseButton1Click:Connect(function()
             open = not open
-            panel.Visible = open
 
-            row.Size = UDim2.new(
-                1,
-                0,
-                0,
-                headerHeight + (open and panelHeight + 8 or 0)
-            )
+            if resizeTween then
+                resizeTween:Cancel()
+            end
+
+            if open then
+                panel.Visible = true
+            end
+
+            resizeTween = lib:_tween(row, {
+                Size = UDim2.new(
+                    1,
+                    0,
+                    0,
+                    headerHeight + (open and panelHeight + 8 or 0)
+                ),
+            }, 0.16)
+
+            if not open then
+                task.delay(0.16, function()
+                    if row.Parent and not open then
+                        panel.Visible = false
+                    end
+                end)
+            end
         end))
 
         refreshVisuals()
@@ -2862,7 +3113,7 @@ function Library:CreateTab(config, isSettings)
 
     tab.CreateColorPicker = tab.CreateColorpicker
 
-    --// Destruição da aba
+    --// Destroy tab
 
     function tab:Destroy()
         if self._destroyed then
@@ -2917,7 +3168,7 @@ function Library:CreateTab(config, isSettings)
     return tab
 end
 
---// Configurações padrão
+--// Default settings
 
 function Library:_buildDefaultSettingsTab()
     local settings = self:CreateTab({
@@ -2939,8 +3190,8 @@ function Library:_buildDefaultSettingsTab()
                 Title = "Discord",
 
                 Description = (
-                    "Acesse o Discord pelos links sociais da página "
-                    .. "da experiência. Convite: "
+                    "Acesse o Discord pelos links sociais da experiência. "
+                    .. "Convite: "
                     .. self.DiscordLink
                 ),
 
@@ -2960,29 +3211,18 @@ function Library:_buildDefaultSettingsTab()
 
         Default = "Superior Direito",
 
-        Callback = function(value)
-            self:SetNotificationPosition(value)
+        Callback = function(position)
+            self:SetNotificationPosition(position)
         end,
     })
 
     settings:CreateDropdown({
         Name = "Fontes",
+        Options = FontNames,
+        Default = self._fontFamily,
 
-        Options = {
-            "Gotham",
-            "Arial",
-            "Source Sans",
-            "Ubuntu",
-            "Code",
-            "Jura",
-            "Nunito",
-            "Roboto",
-        },
-
-        Default = self._currentFontFamily,
-
-        Callback = function(value)
-            self:SetFont(value)
+        Callback = function(fontName)
+            self:SetFont(fontName)
         end,
     })
 
@@ -2997,7 +3237,7 @@ function Library:_buildDefaultSettingsTab()
     })
 end
 
---// Limpeza
+--// Cleanup
 
 function Library:OnCleanup(callback)
     if type(callback) ~= "function" then
@@ -3024,6 +3264,11 @@ function Library:Destroy()
     end
 
     table.clear(self._cleanupCallbacks)
+
+    if self._windowTween then
+        self._windowTween:Cancel()
+        self._windowTween = nil
+    end
 
     self._scope:Destroy()
 
