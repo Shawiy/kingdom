@@ -7,11 +7,13 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local HttpService = game:GetService("HttpService")
+local LocalizationService = game:GetService("LocalizationService")
 
 local player = Players.LocalPlayer
 assert(player, "[Kingdom] Execute a library no cliente.")
 
 local DEFAULT_THEME = {
+    Title = Color3.fromRGB(236, 236, 240),
     Text = Color3.fromRGB(236, 236, 240),
     Background = Color3.fromRGB(20, 20, 23),
     Component = Color3.fromRGB(27, 27, 31),
@@ -20,14 +22,83 @@ local DEFAULT_THEME = {
     Border = Color3.fromRGB(42, 42, 48),
     Field = Color3.fromRGB(36, 36, 41),
     Panel = Color3.fromRGB(30, 30, 35),
-    Disabled = Color3.fromRGB(58, 58, 66),
+    Disabled = Color3.fromRGB(62, 62, 70),
+    Version = Color3.fromRGB(214, 112, 158),
 }
 
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
+local LIGHT_TEXT = Color3.fromRGB(236, 236, 240)
+local DARK_TEXT = Color3.fromRGB(28, 28, 32)
 local DANGER = Color3.fromRGB(214, 72, 82)
 local SHADOW_IMAGE = "rbxassetid://6014261993"
 local COLOR_PANEL_EXTRA = 156
+local SETTINGS_TAB = "Configurações"
+
+local LANGUAGE_OPTIONS = { "Português (Brasil)", "Inglês Americano", "Sistema" }
+local NOTIFICATION_OPTIONS = {
+    "Canto Superior Direito",
+    "Canto Inferior Direito",
+    "Canto Inferior Esquerdo",
+}
+
+-- Mantém compatibilidade com configurações salvas anteriormente.
+local LEGACY_VALUES = {
+    ["Superior Direito"] = "Canto Superior Direito",
+    ["Inferior Direito"] = "Canto Inferior Direito",
+    ["Inferior Esquerdo"] = "Canto Inferior Esquerdo",
+}
+
+local ENGLISH = {
+    ["Configurações"] = "Settings",
+    ["Geral"] = "General",
+    ["Notificações"] = "Notifications",
+    ["Fontes"] = "Fonts",
+    ["Escala"] = "Scale",
+    ["Mostrar/Ocultar"] = "Show/Hide",
+    ["Atalho para computadores."] = "Shortcut for computers.",
+    ["Linguagem"] = "Language",
+    ["Português (Brasil)"] = "Portuguese (Brazil)",
+    ["Inglês Americano"] = "American English",
+    ["Sistema"] = "System",
+    ["Cor dos Textos"] = "Text Color",
+    ["Cor Principal"] = "Accent Color",
+    ["Cor de Background"] = "Background Color",
+    ["Save/Load"] = "Save/Load",
+    ["Nome da configuração"] = "Config name",
+    ["Nome"] = "Name",
+    ["Lista de configurações"] = "Config list",
+    ["Salvar configuração"] = "Save config",
+    ["Carregar configuração"] = "Load config",
+    ["Sobrescrever configuração"] = "Overwrite config",
+    ["Deletar configuração"] = "Delete config",
+    ["Atualizar lista"] = "Refresh list",
+    ["Nenhum"] = "None",
+    ["Canto Superior Direito"] = "Top Right Corner",
+    ["Canto Inferior Direito"] = "Bottom Right Corner",
+    ["Canto Inferior Esquerdo"] = "Bottom Left Corner",
+    ["Você realmente deseja fechar o script?"] = "Do you really want to close the script?",
+    ["Cancelar"] = "Cancel",
+    ["Fechar"] = "Close",
+    ["Notificação"] = "Notification",
+    ["Configuração"] = "Configuration",
+    ["Erro"] = "Error",
+    ["Não foi possível copiar o convite neste ambiente."] = "Could not copy the invite in this environment.",
+    ["Convite copiado para a área de transferência."] = "Invite copied to clipboard.",
+    ["Não foi possível copiar o convite."] = "Could not copy the invite.",
+    ["Configuração inválida."] = "Invalid configuration.",
+    ["Configuração carregada."] = "Configuration loaded.",
+    ["As funções de arquivo não estão disponíveis."] = "File functions are not available.",
+    ["Falha ao acessar o arquivo."] = "Failed to access the file.",
+    ["Use letras, números, espaços, _ ou -."] = "Use letters, numbers, spaces, _ or -.",
+    ["A configuração já existe. Use Sobrescrever."] = "Configuration already exists. Use Overwrite.",
+    ["A configuração não existe."] = "Configuration does not exist.",
+    ["Configuração salva."] = "Configuration saved.",
+    ["Selecione uma configuração válida."] = "Select a valid configuration.",
+    ["Selecione uma configuração."] = "Select a configuration.",
+    ["Configuração deletada."] = "Configuration deleted.",
+    ["Lista atualizada."] = "List refreshed.",
+}
 
 local function family(regular, medium, bold)
     return {
@@ -147,9 +218,21 @@ local function contains(array, value)
     return table.find(array, value) ~= nil
 end
 
+local function luminance(color)
+    return color.R * 0.299 + color.G * 0.587 + color.B * 0.114
+end
+
+local function readable(color, background)
+    if math.abs(luminance(color) - luminance(background)) >= 0.25 then
+        return color
+    end
+
+    return luminance(background) > 0.5 and DARK_TEXT or LIGHT_TEXT
+end
+
 local function shortKey(key)
     if not key then
-        return "None"
+        return "Nenhum"
     end
 
     return SHORT_KEYS[key.Name] or key.Name
@@ -167,6 +250,42 @@ local function viewport()
     end
 
     return Vector2.new(800, 600)
+end
+
+local function guiParent()
+    if type(gethui) == "function" then
+        local ok, result = pcall(gethui)
+
+        if ok and result then
+            return result
+        end
+    end
+
+    local ok, coreGui = pcall(function()
+        local service = game:GetService("CoreGui")
+        local probe = Instance.new("Folder")
+        probe.Parent = service
+        probe:Destroy()
+        return service
+    end)
+
+    if ok then
+        return coreGui
+    end
+
+    return player:WaitForChild("PlayerGui")
+end
+
+local function systemLanguage()
+    local ok, locale = pcall(function()
+        return LocalizationService.RobloxLocaleId
+    end)
+
+    if ok and type(locale) == "string" and locale:lower():sub(1, 2) == "pt" then
+        return "pt"
+    end
+
+    return "en"
 end
 
 local function newScope(parent)
@@ -309,6 +428,83 @@ local function validConfigName(name)
         and name:match("^[%w_%- ]+$") ~= nil
 end
 
+-- Idioma
+
+function Library:Translate(text)
+    if self._language == "en" then
+        return self._translations[text] or text
+    end
+
+    return text
+end
+
+function Library:_localize(object, update)
+    local list = self._localizers[object]
+
+    if not list then
+        list = {}
+        self._localizers[object] = list
+
+        object.Destroying:Connect(function()
+            self._localizers[object] = nil
+        end)
+    end
+
+    table.insert(list, update)
+    update()
+end
+
+function Library:_bindText(object, source, property)
+    self:_localize(object, function()
+        object[property or "Text"] = self:Translate(source)
+    end)
+end
+
+function Library:_refreshLanguage()
+    for _, list in pairs(self._localizers) do
+        for _, update in ipairs(list) do
+            update()
+        end
+    end
+end
+
+function Library:SetLanguage(choice)
+    if not contains(LANGUAGE_OPTIONS, choice) then
+        return false
+    end
+
+    self:_closePopup()
+    self._languageChoice = choice
+
+    if choice == "Português (Brasil)" then
+        self._language = "pt"
+    elseif choice == "Inglês Americano" then
+        self._language = "en"
+    else
+        self._language = systemLanguage()
+    end
+
+    self:_refreshLanguage()
+
+    return true
+end
+
+function Library:AddTranslations(translations)
+    if type(translations) ~= "table" then
+        return false
+    end
+
+    for source, translated in pairs(translations) do
+        self._translations[source] = translated
+    end
+
+    self:_refreshLanguage()
+
+    return true
+end
+
+-- Fonte e tema
+
 function Library:_font(style)
     local fonts = FONTS[self._fontFamily] or FONTS.Gotham
     return fonts[style] or fonts.Regular
@@ -325,7 +521,7 @@ function Library:_text(className, properties, style)
     return object
 end
 
-function Library:_bindTheme(object, property, key, transform)
+function Library:_bindTheme(object, property, key)
     local bindings = self._themeBindings[object]
 
     if not bindings then
@@ -337,25 +533,10 @@ function Library:_bindTheme(object, property, key, transform)
         end)
     end
 
-    bindings[property] = { Key = key, Transform = transform }
-
-    local color = self.Theme[key]
-
-    if transform then
-        color = transform(color)
-    end
-
-    object[property] = color
+    bindings[property] = key
+    object[property] = self.Theme[key]
 
     return object
-end
-
-function Library:_unbindTheme(object, property)
-    local bindings = self._themeBindings[object]
-
-    if bindings then
-        bindings[property] = nil
-    end
 end
 
 function Library:_themeStroke(parent, key, thickness)
@@ -368,6 +549,18 @@ function Library:_themeStroke(parent, key, thickness)
     self:_bindTheme(line, "Color", key or "Border")
 
     return line
+end
+
+function Library:_setColor(key, color)
+    self.Theme[key] = color
+
+    for object, bindings in pairs(self._themeBindings) do
+        for property, bound in pairs(bindings) do
+            if bound == key then
+                object[property] = color
+            end
+        end
+    end
 end
 
 function Library:SetThemeColor(key, color)
@@ -385,26 +578,32 @@ function Library:SetThemeColor(key, color)
         return false
     end
 
-    self.Theme[key] = color
+    if key == "Text" then
+        self._textChoice = color
+        self:_setColor("Text", readable(color, self.Theme.Background))
+    elseif key == "Background" then
+        local dark = luminance(color) < 0.5
+        local target = dark and WHITE or BLACK
 
-    if key == "Background" then
         self.BackgroundColor = color
-    elseif key == "Accent" then
-        self.AccentColor = color
-    end
+        self:_setColor("Background", color)
+        self:_setColor("Component", color:Lerp(target, 0.035))
+        self:_setColor("Panel", color:Lerp(target, 0.05))
+        self:_setColor("Field", color:Lerp(target, 0.075))
+        self:_setColor("Border", color:Lerp(target, 0.12))
+        self:_setColor("Disabled", color:Lerp(target, 0.2))
+        self:_setColor("Muted", color:Lerp(target, dark and 0.5 or 0.6))
+        self:_setColor("Text", readable(self._textChoice, color))
+        self:_setColor("Title", readable(self._titleBase, color))
+        self:_setColor("Version", readable(self._versionBase or self.Theme.Accent, color))
+    else
+        self:_setColor(key, color)
 
-    for object, bindings in pairs(self._themeBindings) do
-        for property, binding in pairs(bindings) do
-            if binding.Key == key then
-                local finalColor = color
+        if key == "Accent" then
+            self.AccentColor = color
 
-                if binding.Transform then
-                    finalColor = binding.Transform(color)
-                end
-
-                pcall(function()
-                    object[property] = finalColor
-                end)
+            if not self._versionBase then
+                self:_setColor("Version", readable(color, self.Theme.Background))
             end
         end
     end
@@ -473,6 +672,36 @@ function Library:SetFont(name)
     return true
 end
 
+function Library:SetScale(scale)
+    scale = math.clamp(numberOr(scale, 1), 0.5, 1.25)
+
+    if self._destroyed or not self.Main then
+        return false
+    end
+
+    self:_closePopup()
+
+    -- Mantém o centro da janela no mesmo lugar.
+    local position = self.Main.Position
+    local size = self.Main.Size
+    local difference = (self._scale - scale) / 2
+
+    self._scale = scale
+    self.MainScale.Scale = scale
+    self.NotifScale.Scale = scale
+
+    self.Main.Position = UDim2.fromOffset(
+        position.X.Offset + size.X.Offset * difference,
+        position.Y.Offset + size.Y.Offset * difference
+    )
+
+    self:_applyBounds(false)
+    self:_resizeNotifications()
+    self._syncShadow()
+
+    return true
+end
+
 function Library:_pointerDrag(scope, target, onStart, onMove, onEnd)
     local activeInput
 
@@ -531,6 +760,8 @@ function Library:_viewport()
 
     return viewport()
 end
+
+-- Configurações salvas
 
 function Library:_registerControl(tab, config, kind, control)
     config = config or {}
@@ -613,29 +844,27 @@ function Library:LoadConfigData(data)
     return true, "Configuração carregada."
 end
 
-function Library:_fileFunctionsAvailable()
-    return type(writefile) == "function"
+function Library:_ensureConfigFolder()
+    local available = type(writefile) == "function"
         and type(readfile) == "function"
         and type(isfile) == "function"
         and type(listfiles) == "function"
         and type(delfile) == "function"
         and type(makefolder) == "function"
         and type(isfolder) == "function"
-end
 
-function Library:_ensureConfigFolder()
-    if not self:_fileFunctionsAvailable() then
+    if not available then
         return false, "As funções de arquivo não estão disponíveis."
     end
 
-    local ok, err = pcall(function()
+    local ok = pcall(function()
         if not isfolder(self.ConfigFolder) then
             makefolder(self.ConfigFolder)
         end
     end)
 
     if not ok then
-        return false, tostring(err)
+        return false, "Falha ao acessar o arquivo."
     end
 
     return true
@@ -655,7 +884,7 @@ function Library:ListConfigs()
     local success, files = pcall(listfiles, self.ConfigFolder)
 
     if not success then
-        return {}, tostring(files)
+        return {}, "Falha ao acessar o arquivo."
     end
 
     local names = {}
@@ -706,7 +935,7 @@ function Library:SaveConfig(name, overwrite)
     end)
 
     if not ok then
-        return false, tostring(success)
+        return false, "Falha ao acessar o arquivo."
     end
 
     return success, message
@@ -727,14 +956,18 @@ function Library:LoadConfig(name)
 
     local ok, data = pcall(function()
         if not isfile(path) then
-            error("A configuração não existe.")
+            return nil
         end
 
         return HttpService:JSONDecode(readfile(path))
     end)
 
     if not ok then
-        return false, tostring(data)
+        return false, "Falha ao acessar o arquivo."
+    end
+
+    if data == nil then
+        return false, "A configuração não existe."
     end
 
     return self:LoadConfigData(data)
@@ -753,27 +986,35 @@ function Library:DeleteConfig(name)
 
     local path = self:_configPath(name)
 
-    local ok, errDelete = pcall(function()
+    local ok, existed = pcall(function()
         if not isfile(path) then
-            error("A configuração não existe.")
+            return false
         end
 
         delfile(path)
+
+        return true
     end)
 
     if not ok then
-        return false, tostring(errDelete)
+        return false, "Falha ao acessar o arquivo."
+    end
+
+    if not existed then
+        return false, "A configuração não existe."
     end
 
     return true, "Configuração deletada."
 end
+
+-- Janela
 
 function Library:_layout()
     if not self.Main or not self.Body then
         return
     end
 
-    local width = self.Main.AbsoluteSize.X
+    local width = self.Main.AbsoluteSize.X / self._scale
 
     if width <= 0 then
         return
@@ -798,13 +1039,14 @@ function Library:_applyBounds(animated)
     end
 
     local screen = self:_viewport()
+    local scale = self._scale
     local requestedWidth = self._minimized and self._minWidth or self._normalWidth
     local requestedHeight = self._minimized and self._minHeight or self._normalHeight
 
-    local width = math.min(requestedWidth, math.max(1, screen.X - 16))
-    local height = math.min(requestedHeight, math.max(1, screen.Y - 16))
-    local x = math.clamp(self.Main.Position.X.Offset, 0, math.max(0, screen.X - width))
-    local y = math.clamp(self.Main.Position.Y.Offset, 0, math.max(0, screen.Y - height))
+    local width = math.min(requestedWidth, math.max(1, (screen.X - 16) / scale))
+    local height = math.min(requestedHeight, math.max(1, (screen.Y - 16) / scale))
+    local x = math.clamp(self.Main.Position.X.Offset, 0, math.max(0, screen.X - width * scale))
+    local y = math.clamp(self.Main.Position.Y.Offset, 0, math.max(0, screen.Y - height * scale))
 
     if self._windowTween then
         self._windowTween:Cancel()
@@ -881,14 +1123,28 @@ function Library.new(config)
     self.Title = tostring(config.Title or "Kingdom")
     self.Version = type(config.Version) == "string" and config.Version or "v1.0"
     self.ShowVersion = config.Version ~= false
-    self.VersionColor = typeof(config.VersionColor) == "Color3" and config.VersionColor or nil
 
     self.Theme = table.clone(DEFAULT_THEME)
+    self._themeBindings = {}
+    self._localizers = {}
+
+    self._titleBase = typeof(config.TitleColor) == "Color3" and config.TitleColor or DEFAULT_THEME.Title
+    self._textChoice = typeof(config.TextColor) == "Color3" and config.TextColor or DEFAULT_THEME.Text
+    self._versionBase = typeof(config.VersionColor) == "Color3" and config.VersionColor or nil
+
+    if typeof(config.AccentColor) == "Color3" then
+        self.Theme.Accent = config.AccentColor
+    end
+
+    if typeof(config.BackgroundColor) == "Color3" then
+        self:SetThemeColor("Background", config.BackgroundColor)
+    else
+        self.Theme.Title = self._titleBase
+        self.Theme.Text = self._textChoice
+        self.Theme.Version = self._versionBase or self.Theme.Accent
+    end
 
     local overrides = {
-        Background = config.BackgroundColor,
-        Accent = config.AccentColor,
-        Text = config.TextColor,
         Component = config.ComponentColor,
         Border = config.StrokeColor,
         Muted = config.DescriptionColor,
@@ -902,9 +1158,6 @@ function Library.new(config)
 
     self.BackgroundColor = self.Theme.Background
     self.AccentColor = self.Theme.Accent
-    self.StrokeColor = self.Theme.Border
-    self.DividerColor = config.DividerColor or self.Theme.Border
-    self.DescriptionColor = self.Theme.Muted
 
     self.TopBarHeight = math.max(36, numberOr(config.TopBarHeight, 46))
     self.SidebarWidth = math.max(70, numberOr(config.SidebarWidth, 156))
@@ -922,13 +1175,36 @@ function Library.new(config)
     self.Draggable = config.Draggable ~= false
     self._fontFamily = FONTS[config.Font] and config.Font or "Gotham"
 
+    self._translations = table.clone(ENGLISH)
+
+    if type(config.Translations) == "table" then
+        for source, translated in pairs(config.Translations) do
+            self._translations[source] = translated
+        end
+    end
+
+    self._languageChoice = contains(LANGUAGE_OPTIONS, config.Language) and config.Language or "Sistema"
+    self._language = systemLanguage()
+
+    if self._languageChoice == "Português (Brasil)" then
+        self._language = "pt"
+    elseif self._languageChoice == "Inglês Americano" then
+        self._language = "en"
+    end
+
+    self._startTab = type(config.StartTab) == "string" and config.StartTab or nil
+
+    if self._startTab == "Settings" then
+        self._startTab = SETTINGS_TAB
+    end
+
+    self._scale = 1
     self._scope = newScope()
     self._tabs = {}
     self._tabOrder = {}
     self._notifications = {}
     self._cleanupCallbacks = {}
     self._controls = {}
-    self._themeBindings = {}
 
     self._destroyed = false
     self._hidden = false
@@ -936,7 +1212,7 @@ function Library.new(config)
 
     local screen = viewport()
     local size = config.Size or UDim2.fromOffset(620, 390)
-    local minSize = config.MinimizedSize or UDim2.fromOffset(156, 40)
+    local minSize = config.MinimizedSize or UDim2.fromOffset(148, 40)
 
     self._normalWidth = math.max(180, size.X.Scale * screen.X + size.X.Offset)
     self._normalHeight = math.max(120, size.Y.Scale * screen.Y + size.Y.Offset)
@@ -954,7 +1230,9 @@ function Library.new(config)
 
         self:_applyBounds(false)
 
-        if not self._activeTab and self._settingsTab then
+        if not self._startLocked and self._startTab == SETTINGS_TAB then
+            self._settingsTab:Select()
+        elseif not self._activeTab and self._settingsTab then
             self:_selectTab(self._settingsTab)
         end
     end)
@@ -963,16 +1241,21 @@ function Library.new(config)
 end
 
 function Library:_build(config)
-    local playerGui = player:WaitForChild("PlayerGui")
     local screen = viewport()
 
     self.ScreenGui = make("ScreenGui", {
         Name = "Kingdom_" .. tostring(math.random(100000, 999999)),
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
+        DisplayOrder = 2147483647,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-        Parent = playerGui,
     })
+
+    pcall(function()
+        self.ScreenGui.OnTopOfCoreBlur = true
+    end)
+
+    self.ScreenGui.Parent = guiParent()
 
     local x, y
 
@@ -1006,21 +1289,31 @@ function Library:_build(config)
         Parent = self.ScreenGui,
     })
 
+    self.MainScale = make("UIScale", { Parent = self.Main })
+
     self:_bindTheme(self.Main, "BackgroundColor3", "Background")
     corner(self.Main, 12)
     self:_themeStroke(self.Main, "Border", config.StrokeThickness or 1)
 
-    local function syncShadow()
+    self._syncShadow = function()
         local position = self.Main.Position
         local size = self.Main.Size
+        local scale = self._scale
 
-        shadow.Position = UDim2.fromOffset(position.X.Offset - 23, position.Y.Offset - 19)
-        shadow.Size = UDim2.fromOffset(size.X.Offset + 47, size.Y.Offset + 47)
+        shadow.SliceScale = scale
+        shadow.Position = UDim2.fromOffset(
+            position.X.Offset - 23 * scale,
+            position.Y.Offset - 19 * scale
+        )
+        shadow.Size = UDim2.fromOffset(
+            (size.X.Offset + 47) * scale,
+            (size.Y.Offset + 47) * scale
+        )
     end
 
-    self._scope:Track(self.Main:GetPropertyChangedSignal("Position"):Connect(syncShadow))
-    self._scope:Track(self.Main:GetPropertyChangedSignal("Size"):Connect(syncShadow))
-    syncShadow()
+    self._scope:Track(self.Main:GetPropertyChangedSignal("Position"):Connect(self._syncShadow))
+    self._scope:Track(self.Main:GetPropertyChangedSignal("Size"):Connect(self._syncShadow))
+    self._syncShadow()
 
     self.TitleBar = make("Frame", {
         Name = "TitleBar",
@@ -1053,16 +1346,6 @@ function Library:_build(config)
         Parent = titleContainer,
     })
 
-    local dot = make("Frame", {
-        Size = UDim2.fromOffset(8, 8),
-        BorderSizePixel = 0,
-        LayoutOrder = 0,
-        Parent = titleContainer,
-    })
-
-    circle(dot)
-    self:_bindTheme(dot, "BackgroundColor3", "Accent")
-
     self.TitleLabel = self:_text("TextLabel", {
         Size = UDim2.new(0, 0, 0, 20),
         AutomaticSize = Enum.AutomaticSize.X,
@@ -1074,7 +1357,7 @@ function Library:_build(config)
         Parent = titleContainer,
     }, "Bold")
 
-    self:_bindTheme(self.TitleLabel, "TextColor3", "Text")
+    self:_bindTheme(self.TitleLabel, "TextColor3", "Title")
 
     make("UISizeConstraint", {
         MaxSize = Vector2.new(180, math.huge),
@@ -1095,14 +1378,8 @@ function Library:_build(config)
 
         circle(badge)
         padding(badge, 8, 8, 0, 0)
-
-        if self.VersionColor then
-            badge.BackgroundColor3 = self.VersionColor
-            badge.TextColor3 = self.VersionColor
-        else
-            self:_bindTheme(badge, "BackgroundColor3", "Accent")
-            self:_bindTheme(badge, "TextColor3", "Accent")
-        end
+        self:_bindTheme(badge, "BackgroundColor3", "Version")
+        self:_bindTheme(badge, "TextColor3", "Version")
     end
 
     local function titleButton(name, text, offset, textSize, hoverColor)
@@ -1110,7 +1387,6 @@ function Library:_build(config)
             Name = name,
             Size = UDim2.fromOffset(28, 28),
             Position = UDim2.new(1, offset, 0.5, -14),
-            BackgroundColor3 = hoverColor or WHITE,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Text = text,
@@ -1121,6 +1397,12 @@ function Library:_build(config)
 
         corner(button, 7)
         self:_bindTheme(button, "TextColor3", "Muted")
+
+        if hoverColor then
+            button.BackgroundColor3 = hoverColor
+        else
+            self:_bindTheme(button, "BackgroundColor3", "Text")
+        end
 
         self._scope:Track(button.MouseEnter:Connect(function()
             self:_tween(button, { BackgroundTransparency = hoverColor and 0.75 or 0.92 })
@@ -1217,19 +1499,9 @@ function Library:_build(config)
         Parent = self.MinimizedBar,
     })
 
-    local miniDot = make("Frame", {
-        Size = UDim2.fromOffset(6, 6),
-        Position = UDim2.new(0, 12, 0.5, -3),
-        BorderSizePixel = 0,
-        Parent = self.MinimizedDragHandle,
-    })
-
-    circle(miniDot)
-    self:_bindTheme(miniDot, "BackgroundColor3", "Accent")
-
     local function statLabel(position, text)
         local label = self:_text("TextLabel", {
-            Size = UDim2.new(0.5, -15, 1, 0),
+            Size = UDim2.new(0.5, -10, 1, 0),
             Position = position,
             BackgroundTransparency = 1,
             Text = text,
@@ -1244,8 +1516,8 @@ function Library:_build(config)
         return label
     end
 
-    self.FpsLabel = statLabel(UDim2.fromOffset(26, 0), "0 FPS")
-    self.PingLabel = statLabel(UDim2.new(0.5, 13, 0, 0), "0 ms")
+    self.FpsLabel = statLabel(UDim2.fromOffset(14, 0), "0 FPS")
+    self.PingLabel = statLabel(UDim2.new(0.5, 8, 0, 0), "0 ms")
 
     self.ExpandButton = self:_text("TextButton", {
         Size = UDim2.fromOffset(28, 28),
@@ -1421,12 +1693,12 @@ function Library:_openCloseModal()
         Size = UDim2.new(1, -32, 0, 56),
         Position = UDim2.fromOffset(16, 12),
         BackgroundTransparency = 1,
-        Text = "Você realmente deseja fechar o script?",
         TextSize = 13,
         TextWrapped = true,
         Parent = card,
     }, "Medium")
 
+    self:_bindText(question, "Você realmente deseja fechar o script?")
     self:_bindTheme(question, "TextColor3", "Text")
 
     local function modalButton(text, position)
@@ -1434,12 +1706,12 @@ function Library:_openCloseModal()
             Size = UDim2.new(0.5, -18, 0, 34),
             Position = position,
             BorderSizePixel = 0,
-            Text = text,
             TextSize = 12,
             AutoButtonColor = false,
             Parent = card,
         }, "Medium")
 
+        self:_bindText(button, text)
         corner(button, 8)
 
         return button
@@ -1466,24 +1738,22 @@ function Library:_openCloseModal()
     end))
 end
 
+-- Notificações
+
 function Library:_buildNotifications()
     self.NotifContainer = make("Frame", {
         Name = "Notifications",
-        Size = UDim2.new(0, self.NotificationWidth, 1, 0),
-        Position = UDim2.new(1, -self.NotificationWidth, 0, 0),
         BackgroundTransparency = 1,
         ZIndex = 80,
         Parent = self.ScreenGui,
     })
 
+    self.NotifScale = make("UIScale", { Parent = self.NotifContainer })
     self.NotifLayout = listLayout(self.NotifContainer, 8)
-    self.NotifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-    self.NotifLayout.VerticalAlignment = Enum.VerticalAlignment.Top
 
     padding(self.NotifContainer, 12, 12, 14, 14)
 
-    self._notificationPosition = "Superior Direito"
-    self:_resizeNotifications()
+    self:SetNotificationPosition("Canto Superior Direito")
 end
 
 function Library:_resizeNotifications()
@@ -1491,35 +1761,32 @@ function Library:_resizeNotifications()
         return
     end
 
-    local width = math.min(self.NotificationWidth, math.max(1, self:_viewport().X))
+    local position = self._notificationPosition
+    local right = position ~= "Canto Inferior Esquerdo" and 1 or 0
+    local bottom = position ~= "Canto Superior Direito" and 1 or 0
+    local width = math.min(self.NotificationWidth, math.max(1, self:_viewport().X / self._scale))
 
-    self.NotifContainer.Size = UDim2.new(0, width, 1, 0)
-    self.NotifContainer.Position =
-        self._notificationPosition == "Inferior Esquerdo"
-        and UDim2.fromOffset(0, 0)
-        or UDim2.new(1, -width, 0, 0)
+    self.NotifContainer.AnchorPoint = Vector2.new(right, bottom)
+    self.NotifContainer.Position = UDim2.fromScale(right, bottom)
+    self.NotifContainer.Size = UDim2.new(0, width, 1 / self._scale, 0)
 end
 
 function Library:SetNotificationPosition(position)
-    local valid = {
-        ["Inferior Esquerdo"] = true,
-        ["Inferior Direito"] = true,
-        ["Superior Direito"] = true,
-    }
+    position = LEGACY_VALUES[position] or position
 
-    if not valid[position] then
+    if not contains(NOTIFICATION_OPTIONS, position) then
         return false
     end
 
     self._notificationPosition = position
 
     self.NotifLayout.HorizontalAlignment =
-        position == "Inferior Esquerdo"
+        position == "Canto Inferior Esquerdo"
         and Enum.HorizontalAlignment.Left
         or Enum.HorizontalAlignment.Right
 
     self.NotifLayout.VerticalAlignment =
-        position == "Superior Direito"
+        position == "Canto Superior Direito"
         and Enum.VerticalAlignment.Top
         or Enum.VerticalAlignment.Bottom
 
@@ -1544,7 +1811,7 @@ function Library:Notify(config)
     end
 
     local duration = math.max(0, numberOr(config.Duration, 3))
-    local side = self._notificationPosition == "Inferior Esquerdo" and -1.2 or 1.2
+    local side = self._notificationPosition == "Canto Inferior Esquerdo" and -1.2 or 1.2
 
     self._notificationOrder = (self._notificationOrder or 0) + 1
 
@@ -1575,7 +1842,6 @@ function Library:Notify(config)
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
-            Text = text,
             TextSize = size,
             TextWrapped = true,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -1583,6 +1849,7 @@ function Library:Notify(config)
             Parent = card,
         }, style)
 
+        self:_bindText(label, text)
         self:_bindTheme(label, "TextColor3", colorKey)
     end
 
@@ -1667,6 +1934,8 @@ function Library:_startStatsUpdater()
     end)
 end
 
+-- Abas e componentes
+
 function Library:_selectTab(tab)
     if self._destroyed or not tab or tab._destroyed then
         return
@@ -1688,6 +1957,22 @@ function Library:_selectTab(tab)
             self:_bindTheme(other._label, "TextColor3", active and "Text" or "Muted")
         end
     end
+end
+
+function Library:SelectTab(name)
+    if name == "Settings" then
+        name = SETTINGS_TAB
+    end
+
+    local tab = self._tabs[name]
+
+    if not tab then
+        return false
+    end
+
+    tab:Select()
+
+    return true
 end
 
 function Library:_createSwitch(parent, position)
@@ -1824,10 +2109,8 @@ function Library:_createHSVPanel(scope, parent, initialColor, callback)
     local function refresh()
         color = Color3.fromHSV(hue, saturation, value)
 
-        local light = color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 0.6
-
         preview.BackgroundColor3 = color
-        preview.TextColor3 = light and BLACK or WHITE
+        preview.TextColor3 = luminance(color) > 0.6 and BLACK or WHITE
         preview.Text = "#" .. color:ToHex():upper()
         svArea.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
         svMarker.BackgroundColor3 = color
@@ -2027,13 +2310,13 @@ function Library:CreateTab(config, isSettings)
         Size = UDim2.new(1, -20, 1, 0),
         Position = UDim2.fromOffset(14, 0),
         BackgroundTransparency = 1,
-        Text = name,
         TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = button,
     }, "Medium")
 
+    self:_bindText(label, name)
     self:_bindTheme(label, "TextColor3", "Muted")
 
     local page = make("ScrollingFrame", {
@@ -2082,6 +2365,7 @@ function Library:CreateTab(config, isSettings)
     end))
 
     function tab:Select()
+        self._library._startLocked = true
         self._library:_selectTab(self)
     end
 
@@ -2134,13 +2418,13 @@ function Library:CreateTab(config, isSettings)
             Size = UDim2.new(1, -(28 + (rightWidth or 0)), 0, 16),
             Position = UDim2.fromOffset(14, titleY),
             BackgroundTransparency = 1,
-            Text = title,
             TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = row,
         }, "Medium")
 
+        lib:_bindText(titleLabel, title)
         lib:_bindTheme(titleLabel, "TextColor3", "Text")
 
         local descriptionLabel
@@ -2150,13 +2434,13 @@ function Library:CreateTab(config, isSettings)
                 Size = UDim2.new(1, -(28 + (rightWidth or 0)), 0, 14),
                 Position = UDim2.fromOffset(14, 28),
                 BackgroundTransparency = 1,
-                Text = description,
                 TextSize = 10,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Parent = row,
             })
 
+            lib:_bindText(descriptionLabel, description)
             lib:_bindTheme(descriptionLabel, "TextColor3", "Muted")
         end
 
@@ -2274,6 +2558,14 @@ function Library:CreateTab(config, isSettings)
         local popupFrame
         local open = false
 
+        local function display(option)
+            if componentConfig.Translate == false then
+                return tostring(option)
+            end
+
+            return lib:Translate(tostring(option))
+        end
+
         if multi then
             if type(componentConfig.Default) == "table" then
                 for _, value in ipairs(componentConfig.Default) do
@@ -2381,12 +2673,16 @@ function Library:CreateTab(config, isSettings)
                 local labels = {}
 
                 for _, value in ipairs(multiValues()) do
-                    table.insert(labels, tostring(value))
+                    table.insert(labels, display(value))
                 end
 
-                valueLabel.Text = #labels > 0 and table.concat(labels, ", ") or "Nenhum"
+                valueLabel.Text = #labels > 0
+                    and table.concat(labels, ", ")
+                    or lib:Translate("Nenhum")
             else
-                valueLabel.Text = selected ~= nil and tostring(selected) or "Nenhum"
+                valueLabel.Text = selected ~= nil
+                    and display(selected)
+                    or lib:Translate("Nenhum")
             end
 
             for option, item in pairs(optionButtons) do
@@ -2424,6 +2720,7 @@ function Library:CreateTab(config, isSettings)
                 Parent = lib.PopupLayer,
             })
 
+            make("UIScale", { Scale = lib._scale, Parent = popupFrame })
             lib:_bindTheme(popupFrame, "BackgroundColor3", "Panel")
             corner(popupFrame, 9)
             lib:_themeStroke(popupFrame, "Border")
@@ -2448,7 +2745,7 @@ function Library:CreateTab(config, isSettings)
                 local optionButton = lib:_text("TextButton", {
                     Size = UDim2.new(1, -4, 0, 30),
                     BorderSizePixel = 0,
-                    Text = tostring(option),
+                    Text = display(option),
                     TextSize = 11,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2514,6 +2811,7 @@ function Library:CreateTab(config, isSettings)
                     return
                 end
 
+                local scale = lib._scale
                 local fieldPosition = field.AbsolutePosition
                 local fieldSize = field.AbsoluteSize
                 local pagePosition = tabObject._page.AbsolutePosition
@@ -2545,7 +2843,10 @@ function Library:CreateTab(config, isSettings)
                 end
 
                 popupFrame.Position = UDim2.fromOffset(x, y)
-                popupFrame.Size = UDim2.fromOffset(width, math.min(desiredHeight, availableHeight))
+                popupFrame.Size = UDim2.fromOffset(
+                    width / scale,
+                    math.min(desiredHeight, availableHeight / scale)
+                )
             end
 
             lib._popup = {
@@ -2620,7 +2921,11 @@ function Library:CreateTab(config, isSettings)
                 end
             else
                 if value ~= nil and not contains(options, value) then
-                    return false
+                    value = LEGACY_VALUES[value]
+
+                    if not contains(options, value) then
+                        return false
+                    end
                 end
 
                 selected = value
@@ -2671,7 +2976,7 @@ function Library:CreateTab(config, isSettings)
             end
         end))
 
-        updateDisplay()
+        lib:_localize(valueLabel, updateDisplay)
 
         lib:_registerControl(
             tabObject,
@@ -2709,7 +3014,6 @@ function Library:CreateTab(config, isSettings)
             AnchorPoint = Vector2.new(1, 0.5),
             BorderSizePixel = 0,
             Text = tostring(componentConfig.Default or ""),
-            PlaceholderText = tostring(componentConfig.Placeholder or ""),
             TextSize = 11,
             TextTruncate = Enum.TextTruncate.AtEnd,
             ClearTextOnFocus = false,
@@ -2717,6 +3021,7 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
+        lib:_bindText(box, tostring(componentConfig.Placeholder or ""), "PlaceholderText")
         lib:_bindTheme(box, "BackgroundColor3", "Field")
         lib:_bindTheme(box, "TextColor3", "Text")
         lib:_bindTheme(box, "PlaceholderColor3", "Muted")
@@ -2766,6 +3071,7 @@ function Library:CreateTab(config, isSettings)
         local minimum = numberOr(componentConfig.Min, 0)
         local maximum = numberOr(componentConfig.Max, 100)
         local step = numberOr(componentConfig.Step, 1)
+        local commitOnRelease = componentConfig.CommitOnRelease == true
 
         assert(maximum > minimum, "[Kingdom] Slider: Max deve ser maior que Min.")
         assert(step > 0, "[Kingdom] Slider: Step deve ser maior que zero.")
@@ -2839,6 +3145,10 @@ function Library:CreateTab(config, isSettings)
             return math.clamp(tonumber(string.format("%.10f", rounded)), minimum, maximum)
         end
 
+        local function updateLabel()
+            valueLabel.Text = tostring(value) .. lib:Translate(suffix)
+        end
+
         local control = { Instance = row }
 
         function control:Get()
@@ -2852,7 +3162,7 @@ function Library:CreateTab(config, isSettings)
 
             fill.Size = UDim2.fromScale(relative, 1)
             knob.Position = UDim2.fromScale(relative, 0.5)
-            valueLabel.Text = tostring(value) .. suffix
+            updateLabel()
             row:SetAttribute("Value", value)
 
             if not silent then
@@ -2877,7 +3187,7 @@ function Library:CreateTab(config, isSettings)
                 1
             )
 
-            control:Set(minimum + relative * (maximum - minimum))
+            control:Set(minimum + relative * (maximum - minimum), commitOnRelease)
         end
 
         lib:_pointerDrag(
@@ -2891,10 +3201,15 @@ function Library:CreateTab(config, isSettings)
             update,
             function()
                 lib:_tween(knob, { Size = UDim2.fromOffset(12, 12) })
+
+                if commitOnRelease then
+                    safeCall("Slider", componentConfig.Callback, value)
+                end
             end
         )
 
         control:Set(componentConfig.Default or minimum, true)
+        lib:_localize(valueLabel, updateLabel)
         lib:_registerControl(self, componentConfig, "Slider", control)
 
         return control
@@ -2913,7 +3228,6 @@ function Library:CreateTab(config, isSettings)
             Position = UDim2.new(1, -8, 0.5, 0),
             AnchorPoint = Vector2.new(1, 0.5),
             BorderSizePixel = 0,
-            Text = shortKey(currentKey),
             TextSize = 10,
             TextTruncate = Enum.TextTruncate.AtEnd,
             AutoButtonColor = false,
@@ -2927,9 +3241,13 @@ function Library:CreateTab(config, isSettings)
         local bindStroke = lib:_themeStroke(bindButton, "Border")
         local control = { Instance = row }
 
+        local function updateText()
+            bindButton.Text = listening and "..." or lib:Translate(shortKey(currentKey))
+        end
+
         local function setListening(active)
             listening = active
-            bindButton.Text = active and "..." or shortKey(currentKey)
+            updateText()
             lib:_bindTheme(bindStroke, "Color", active and "Accent" or "Border")
         end
 
@@ -3012,6 +3330,7 @@ function Library:CreateTab(config, isSettings)
         end))
 
         control:Set(currentKey, true)
+        lib:_localize(bindButton, updateText)
         lib:_registerControl(self, componentConfig, "Bind", control)
 
         return control
@@ -3037,7 +3356,6 @@ function Library:CreateTab(config, isSettings)
             Size = UDim2.new(0, 0, 1, 0),
             AutomaticSize = Enum.AutomaticSize.X,
             BackgroundTransparency = 1,
-            Text = text,
             TextSize = 11,
             Parent = row,
         }, "Bold")
@@ -3047,11 +3365,12 @@ function Library:CreateTab(config, isSettings)
             Parent = row,
         })
 
+        lib:_bindText(label, text)
         lib:_bindTheme(label, "TextColor3", "Accent")
         lib:_bindTheme(line, "BackgroundColor3", "Border")
 
         local function update()
-            local offset = label.AbsoluteSize.X + 12
+            local offset = label.AbsoluteSize.X / lib._scale + 12
 
             line.Position = UDim2.new(0, offset, 0.5, 0)
             line.Size = UDim2.new(1, -offset, 0, 1)
@@ -3248,11 +3567,12 @@ function Library:CreateTab(config, isSettings)
         end
     end
 
-    -- A aba de configurações só fica ativa se nenhuma outra for criada.
-    if not isSettings
-        and (not self._activeTab or self._activeTab == self._settingsTab) then
-        if not self._userSelected then
-            self._userSelected = true
+    -- Aba inicial escolhida no loader; caso contrário, a primeira criada.
+    if not isSettings and not self._startLocked then
+        if name == self._startTab then
+            tab:Select()
+        elseif not self._autoSelected and self._startTab ~= SETTINGS_TAB then
+            self._autoSelected = true
             self:_selectTab(tab)
         end
     end
@@ -3261,7 +3581,7 @@ function Library:CreateTab(config, isSettings)
 end
 
 function Library:_buildDefaultSettingsTab()
-    local settings = self:CreateTab({ Name = "Configurações" }, true)
+    local settings = self:CreateTab({ Name = SETTINGS_TAB }, true)
 
     self._settingsTab = settings
 
@@ -3279,23 +3599,17 @@ function Library:_buildDefaultSettingsTab()
                 clipboard = toclipboard
             end
 
-            if not clipboard then
-                self:Notify({
-                    Title = "Discord",
-                    Description = "Não foi possível copiar o convite neste ambiente.",
-                    Duration = 4,
-                })
+            local message = "Não foi possível copiar o convite neste ambiente."
 
-                return
+            if clipboard then
+                message = pcall(clipboard, self.DiscordLink)
+                    and "Convite copiado para a área de transferência."
+                    or "Não foi possível copiar o convite."
             end
-
-            local ok = pcall(clipboard, self.DiscordLink)
 
             self:Notify({
                 Title = "Discord",
-                Description = ok
-                    and "Convite copiado para a área de transferência."
-                    or "Não foi possível copiar o convite.",
+                Description = message,
                 Duration = 4,
             })
         end,
@@ -3303,12 +3617,8 @@ function Library:_buildDefaultSettingsTab()
 
     settings:CreateDropdown({
         Name = "Notificações",
-        Options = {
-            "Inferior Esquerdo",
-            "Inferior Direito",
-            "Superior Direito",
-        },
-        Default = "Superior Direito",
+        Options = NOTIFICATION_OPTIONS,
+        Default = "Canto Superior Direito",
         Callback = function(position)
             self:SetNotificationPosition(position)
         end,
@@ -3318,8 +3628,23 @@ function Library:_buildDefaultSettingsTab()
         Name = "Fontes",
         Options = FONT_NAMES,
         Default = self._fontFamily,
+        Translate = false,
         Callback = function(name)
             self:SetFont(name)
+        end,
+    })
+
+    settings:CreateSlider({
+        Name = "Escala",
+        Flag = "InterfaceScale",
+        Min = 50,
+        Max = 125,
+        Default = 100,
+        Step = 5,
+        Suffix = "%",
+        CommitOnRelease = true,
+        Callback = function(percent)
+            self:SetScale(percent / 100)
         end,
     })
 
@@ -3334,6 +3659,16 @@ function Library:_buildDefaultSettingsTab()
     })
 
     settings:CreateDivider({ Name = "Interface" })
+
+    settings:CreateDropdown({
+        Name = "Linguagem",
+        Flag = "InterfaceLanguage",
+        Options = LANGUAGE_OPTIONS,
+        Default = self._languageChoice,
+        Callback = function(choice)
+            self:SetLanguage(choice)
+        end,
+    })
 
     settings:CreateColorpicker({
         Name = "Cor dos Textos",
@@ -3353,6 +3688,15 @@ function Library:_buildDefaultSettingsTab()
         end,
     })
 
+    settings:CreateColorpicker({
+        Name = "Cor de Background",
+        Flag = "InterfaceBackground",
+        Default = self.Theme.Background,
+        Callback = function(color)
+            self:SetThemeColor("Background", color)
+        end,
+    })
+
     settings:CreateDivider({ Name = "Save/Load" })
 
     local configName = settings:CreateInput({
@@ -3365,13 +3709,14 @@ function Library:_buildDefaultSettingsTab()
     local configList = settings:CreateDropdown({
         Name = "Lista de configurações",
         Options = {},
+        Translate = false,
         Save = false,
     })
 
     local function notifyResult(ok, message)
         self:Notify({
             Title = ok and "Configuração" or "Erro",
-            Description = tostring(message or (ok and "Concluído." or "Falha.")),
+            Description = message,
             Duration = 4,
         })
     end
@@ -3392,24 +3737,13 @@ function Library:_buildDefaultSettingsTab()
         return configName.Text:match("^%s*(.-)%s*$")
     end
 
-    local function chosenName()
-        local selected = configList:Get()
-
-        if type(selected) == "string" and selected ~= "" then
-            return selected
-        end
-
-        local typed = typedName()
-
-        if typed ~= "" then
-            return typed
-        end
-
-        return nil
-    end
-
     local function withChosen(action)
-        local name = chosenName()
+        local name = configList:Get()
+
+        if not name then
+            local typed = typedName()
+            name = typed ~= "" and typed or nil
+        end
 
         if not name then
             notifyResult(false, "Selecione uma configuração.")
@@ -3532,6 +3866,7 @@ function Library:Destroy()
     end
 
     table.clear(self._themeBindings)
+    table.clear(self._localizers)
 
     self._activeTab = nil
     self._settingsTab = nil
