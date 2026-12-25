@@ -1,6 +1,5 @@
 local Library = {}
 Library.__index = Library
-
 local Players = game:GetService("Players")
 local Input = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -8,24 +7,21 @@ local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local HttpService = game:GetService("HttpService")
 local LocalizationService = game:GetService("LocalizationService")
-
 local player = Players.LocalPlayer
 assert(player, "[Kingdom] Execute a library no cliente.")
-
 local DEFAULT_THEME = {
     Title = Color3.fromRGB(236, 236, 240),
     Text = Color3.fromRGB(236, 236, 240),
-    Background = Color3.fromRGB(20, 20, 23),
-    Component = Color3.fromRGB(27, 27, 31),
+    Background = Color3.fromRGB(23, 23, 24), -- #171718
+    Component = Color3.fromRGB(30, 30, 31),
     Accent = Color3.fromRGB(214, 112, 158),
-    Muted = Color3.fromRGB(138, 138, 148),
-    Border = Color3.fromRGB(42, 42, 48),
-    Field = Color3.fromRGB(36, 36, 41),
-    Panel = Color3.fromRGB(30, 30, 35),
-    Disabled = Color3.fromRGB(62, 62, 70),
+    Muted = Color3.fromRGB(142, 142, 144),
+    Border = Color3.fromRGB(46, 46, 47),
+    Field = Color3.fromRGB(39, 39, 40),
+    Panel = Color3.fromRGB(34, 34, 35),
+    Disabled = Color3.fromRGB(66, 66, 68),
     Version = Color3.fromRGB(214, 112, 158),
 }
-
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
 local LIGHT_TEXT = Color3.fromRGB(236, 236, 240)
@@ -33,22 +29,21 @@ local DARK_TEXT = Color3.fromRGB(28, 28, 32)
 local DANGER = Color3.fromRGB(214, 72, 82)
 local DIVIDER_COLOR = Color3.fromRGB(194, 194, 194) -- #C2C2C2 (fixo)
 local COLOR_PANEL_EXTRA = 156
-local SHADOW_LAYERS = 7
+local TOPBAR_SAFE_AREA = 62 -- evita cobrir os botões do Roblox no canto superior esquerdo
 local SETTINGS_TAB = "Configurações"
 local LANGUAGE_OPTIONS = { "Português (Brasil)", "Inglês Americano", "Sistema" }
 local NOTIFICATION_OPTIONS = {
     "Canto Superior Direito",
+    "Canto Superior Esquerdo",
     "Canto Inferior Direito",
     "Canto Inferior Esquerdo",
 }
-
 -- Mantém compatibilidade com configurações salvas anteriormente.
 local LEGACY_VALUES = {
     ["Superior Direito"] = "Canto Superior Direito",
     ["Inferior Direito"] = "Canto Inferior Direito",
     ["Inferior Esquerdo"] = "Canto Inferior Esquerdo",
 }
-
 local ENGLISH = {
     ["Configurações"] = "Settings",
     ["Geral"] = "General",
@@ -72,9 +67,9 @@ local ENGLISH = {
     ["Carregar configuração"] = "Load config",
     ["Sobrescrever configuração"] = "Overwrite config",
     ["Deletar configuração"] = "Delete config",
-    ["Atualizar lista"] = "Refresh list",
     ["Nenhum"] = "None",
     ["Canto Superior Direito"] = "Top Right Corner",
+    ["Canto Superior Esquerdo"] = "Top Left Corner",
     ["Canto Inferior Direito"] = "Bottom Right Corner",
     ["Canto Inferior Esquerdo"] = "Bottom Left Corner",
     ["Você realmente deseja fechar o script?"] = "Do you really want to close the script?",
@@ -97,9 +92,7 @@ local ENGLISH = {
     ["Selecione uma configuração válida."] = "Select a valid configuration.",
     ["Selecione uma configuração."] = "Select a configuration.",
     ["Configuração deletada."] = "Configuration deleted.",
-    ["Lista atualizada."] = "List refreshed.",
 }
-
 local function family(regular, medium, bold)
     return {
         Regular = regular,
@@ -107,7 +100,6 @@ local function family(regular, medium, bold)
         Bold = bold or regular,
     }
 end
-
 local FONTS = {
     ["Gotham"] = family(Enum.Font.Gotham, Enum.Font.GothamMedium, Enum.Font.GothamBold),
     ["Arial"] = family(Enum.Font.Arial, Enum.Font.Arial, Enum.Font.ArialBold),
@@ -118,12 +110,10 @@ local FONTS = {
     ["Nunito"] = family(Enum.Font.Nunito),
     ["Roboto"] = family(Enum.Font.Roboto),
 }
-
 local FONT_NAMES = {
     "Gotham", "Arial", "Source Sans", "Ubuntu",
     "Code", "Jura", "Nunito", "Roboto",
 }
-
 local SHORT_KEYS = {
     RightControl = "RCtrl",
     LeftControl = "LCtrl",
@@ -135,7 +125,6 @@ local SHORT_KEYS = {
     Backspace = "Bksp",
     CapsLock = "Caps",
 }
-
 local function make(className, properties)
     local object = Instance.new(className)
     for property, value in pairs(properties or {}) do
@@ -143,15 +132,12 @@ local function make(className, properties)
     end
     return object
 end
-
 local function corner(parent, radius)
     return make("UICorner", { CornerRadius = UDim.new(0, radius or 8), Parent = parent })
 end
-
 local function circle(parent)
     return make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = parent })
 end
-
 local function padding(parent, left, right, top, bottom)
     return make("UIPadding", {
         PaddingLeft = UDim.new(0, left or 0),
@@ -161,7 +147,6 @@ local function padding(parent, left, right, top, bottom)
         Parent = parent,
     })
 end
-
 local function listLayout(parent, gap)
     return make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
@@ -170,7 +155,6 @@ local function listLayout(parent, gap)
         Parent = parent,
     })
 end
-
 local function safeCall(name, callback, ...)
     if type(callback) ~= "function" then
         return
@@ -180,7 +164,6 @@ local function safeCall(name, callback, ...)
         warn(("[Kingdom] %s: %s"):format(name, tostring(err)))
     end
 end
-
 local function numberOr(value, fallback)
     if type(value) ~= "number"
         or value ~= value
@@ -190,7 +173,6 @@ local function numberOr(value, fallback)
     end
     return value
 end
-
 local function copyArray(source)
     local result = {}
     if type(source) == "table" then
@@ -200,29 +182,24 @@ local function copyArray(source)
     end
     return result
 end
-
 local function contains(array, value)
     return table.find(array, value) ~= nil
 end
-
 local function luminance(color)
     return color.R * 0.299 + color.G * 0.587 + color.B * 0.114
 end
-
 local function readable(color, background)
     if math.abs(luminance(color) - luminance(background)) >= 0.25 then
         return color
     end
     return luminance(background) > 0.5 and DARK_TEXT or LIGHT_TEXT
 end
-
 local function shortKey(key)
     if not key then
         return "Nenhum"
     end
     return SHORT_KEYS[key.Name] or key.Name
 end
-
 local function viewport()
     local camera = workspace.CurrentCamera
     if camera then
@@ -233,7 +210,6 @@ local function viewport()
     end
     return Vector2.new(800, 600)
 end
-
 local function guiParent()
     if type(gethui) == "function" then
         local ok, result = pcall(gethui)
@@ -253,7 +229,6 @@ local function guiParent()
     end
     return player:WaitForChild("PlayerGui")
 end
-
 local function systemLanguage()
     local ok, locale = pcall(function()
         return LocalizationService.RobloxLocaleId
@@ -263,7 +238,6 @@ local function systemLanguage()
     end
     return "en"
 end
-
 local function newScope(parent)
     local scope = {
         Parent = parent,
@@ -310,7 +284,6 @@ local function newScope(parent)
     end
     return scope
 end
-
 local function encodeValue(value)
     local valueType = typeof(value)
     if valueType == "Color3" then
@@ -336,7 +309,6 @@ local function encodeValue(value)
     end
     return nil
 end
-
 local function decodeValue(value)
     if type(value) ~= "table" then
         return value
@@ -365,30 +337,25 @@ local function decodeValue(value)
     end
     return result
 end
-
 local function validConfigName(name)
     return type(name) == "string"
         and #name >= 1
         and #name <= 48
         and name:match("^[%w_%- ]+$") ~= nil
 end
-
 -- Trava a rolagem enquanto o usuário arrasta um controle (essencial no celular).
 local function lockScroll(scroll, locked)
     if scroll and scroll.Parent then
         scroll.ScrollingEnabled = not locked
     end
 end
-
 -- Idioma
-
 function Library:Translate(text)
     if self._language == "en" then
         return self._translations[text] or text
     end
     return text
 end
-
 function Library:_localize(object, update)
     local list = self._localizers[object]
     if not list then
@@ -401,13 +368,11 @@ function Library:_localize(object, update)
     table.insert(list, update)
     update()
 end
-
 function Library:_bindText(object, source, property)
     self:_localize(object, function()
         object[property or "Text"] = self:Translate(source)
     end)
 end
-
 function Library:_refreshLanguage()
     for _, list in pairs(self._localizers) do
         for _, update in ipairs(list) do
@@ -415,7 +380,6 @@ function Library:_refreshLanguage()
         end
     end
 end
-
 function Library:SetLanguage(choice)
     if not contains(LANGUAGE_OPTIONS, choice) then
         return false
@@ -432,7 +396,6 @@ function Library:SetLanguage(choice)
     self:_refreshLanguage()
     return true
 end
-
 function Library:AddTranslations(translations)
     if type(translations) ~= "table" then
         return false
@@ -443,14 +406,11 @@ function Library:AddTranslations(translations)
     self:_refreshLanguage()
     return true
 end
-
 -- Fonte e tema
-
 function Library:_font(style)
     local fonts = FONTS[self._fontFamily] or FONTS.Gotham
     return fonts[style] or fonts.Regular
 end
-
 function Library:_text(className, properties, style)
     style = style or "Regular"
     properties = properties or {}
@@ -459,7 +419,6 @@ function Library:_text(className, properties, style)
     object:SetAttribute("_KingdomFontStyle", style)
     return object
 end
-
 function Library:_bindTheme(object, property, key)
     local bindings = self._themeBindings[object]
     if not bindings then
@@ -473,7 +432,6 @@ function Library:_bindTheme(object, property, key)
     object[property] = self.Theme[key]
     return object
 end
-
 function Library:_themeStroke(parent, key, thickness)
     local line = make("UIStroke", {
         Thickness = thickness or 1,
@@ -483,7 +441,6 @@ function Library:_themeStroke(parent, key, thickness)
     self:_bindTheme(line, "Color", key or "Border")
     return line
 end
-
 function Library:_setColor(key, color)
     self.Theme[key] = color
     for object, bindings in pairs(self._themeBindings) do
@@ -494,7 +451,6 @@ function Library:_setColor(key, color)
         end
     end
 end
-
 function Library:SetThemeColor(key, color)
     local aliases = {
         TextColor = "Text",
@@ -535,11 +491,9 @@ function Library:SetThemeColor(key, color)
     end
     return true
 end
-
 function Library:GetThemeColor(key)
     return self.Theme[key]
 end
-
 function Library:_tween(object, properties, duration, style)
     if self._destroyed or not object or not object.Parent then
         return nil
@@ -552,11 +506,9 @@ function Library:_tween(object, properties, duration, style)
     tween:Play()
     return tween
 end
-
 function Library:Tween(object, properties, duration)
     return self:_tween(object, properties, duration)
 end
-
 function Library:_hover(scope, hit, target, key, amount)
     if self._touch then
         return
@@ -570,7 +522,6 @@ function Library:_hover(scope, hit, target, key, amount)
         self:_tween(target, { BackgroundColor3 = self.Theme[key] })
     end))
 end
-
 function Library:SetFont(name)
     if not FONTS[name] then
         warn("[Kingdom] Fonte desconhecida: " .. tostring(name))
@@ -586,7 +537,6 @@ function Library:SetFont(name)
     end
     return true
 end
-
 function Library:SetScale(scale)
     scale = math.clamp(numberOr(scale, 1), 0.5, 1.25)
     if self._destroyed or not self.Main then
@@ -606,10 +556,8 @@ function Library:SetScale(scale)
     )
     self:_applyBounds(false)
     self:_resizeNotifications()
-    self._syncShadow()
     return true
 end
-
 function Library:_pointerDrag(scope, target, onStart, onMove, onEnd)
     local activeInput
     local function matches(input, mouseType)
@@ -646,7 +594,6 @@ function Library:_pointerDrag(scope, target, onStart, onMove, onEnd)
         end
     end))
 end
-
 function Library:_viewport()
     if self.ScreenGui then
         local size = self.ScreenGui.AbsoluteSize
@@ -656,9 +603,7 @@ function Library:_viewport()
     end
     return viewport()
 end
-
 -- Configurações salvas
-
 function Library:_registerControl(tab, config, kind, control)
     config = config or {}
     if config.Save == false then
@@ -683,47 +628,71 @@ function Library:_registerControl(tab, config, kind, control)
     end
     return id
 end
-
+-- Configurações da interface: salvas em um bloco próprio do arquivo.
+function Library:_registerInterface(key, kind, rawId, control)
+    table.insert(self._interfaceControls, {
+        Key = key,
+        LegacyId = SETTINGS_TAB .. "/" .. kind .. "/" .. rawId,
+        Control = control,
+    })
+end
+function Library:_applySaved(id, control, encoded)
+    if encoded == nil or not control or type(control.Set) ~= "function" then
+        return
+    end
+    local decoded = decodeValue(encoded)
+    if decoded == nil then
+        return
+    end
+    local ok, err = pcall(function()
+        control:Set(decoded)
+    end)
+    if not ok then
+        warn("[Kingdom] Erro ao carregar " .. id .. ": " .. tostring(err))
+    end
+end
 function Library:GetConfig()
-    local result = { Version = 1, Values = {} }
-    for id, entry in pairs(self._controls) do
-        local control = entry.Control
-        if control and type(control.Get) == "function" then
-            local ok, value = pcall(function()
-                return control:Get()
-            end)
-            if ok then
-                local encoded = encodeValue(value)
-                if encoded ~= nil then
-                    result.Values[id] = encoded
-                end
-            end
+    local result = { Version = 2, Interface = {}, Values = {} }
+    local function read(control)
+        if not control or type(control.Get) ~= "function" then
+            return nil
         end
+        local ok, value = pcall(function()
+            return control:Get()
+        end)
+        if ok then
+            return encodeValue(value)
+        end
+        return nil
+    end
+    for _, item in ipairs(self._interfaceControls) do
+        result.Interface[item.Key] = read(item.Control)
+    end
+    for id, entry in pairs(self._controls) do
+        result.Values[id] = read(entry.Control)
     end
     return result
 end
-
 function Library:LoadConfigData(data)
     if type(data) ~= "table" or type(data.Values) ~= "table" then
         return false, "Configuração inválida."
     end
+    local interface = type(data.Interface) == "table" and data.Interface or {}
+    for _, item in ipairs(self._interfaceControls) do
+        local encoded = interface[item.Key]
+        if encoded == nil then
+            encoded = data.Values[item.LegacyId] -- saves antigos
+        end
+        self:_applySaved(item.Key, item.Control, encoded)
+    end
     for id, encoded in pairs(data.Values) do
         local entry = self._controls[id]
-        if entry and entry.Control and type(entry.Control.Set) == "function" then
-            local decoded = decodeValue(encoded)
-            if decoded ~= nil then
-                local ok, err = pcall(function()
-                    entry.Control:Set(decoded)
-                end)
-                if not ok then
-                    warn("[Kingdom] Erro ao carregar " .. id .. ": " .. tostring(err))
-                end
-            end
+        if entry then
+            self:_applySaved(id, entry.Control, encoded)
         end
     end
     return true, "Configuração carregada."
 end
-
 function Library:_ensureConfigFolder()
     local available = type(writefile) == "function"
         and type(readfile) == "function"
@@ -745,11 +714,9 @@ function Library:_ensureConfigFolder()
     end
     return true
 end
-
 function Library:_configPath(name)
     return self.ConfigFolder .. "/" .. name .. ".json"
 end
-
 function Library:ListConfigs()
     local ok, err = self:_ensureConfigFolder()
     if not ok then
@@ -772,7 +739,6 @@ function Library:ListConfigs()
     end)
     return names
 end
-
 function Library:SaveConfig(name, overwrite)
     if not validConfigName(name) then
         return false, "Use letras, números, espaços, _ ou -."
@@ -798,7 +764,6 @@ function Library:SaveConfig(name, overwrite)
     end
     return success, message
 end
-
 function Library:LoadConfig(name)
     if not validConfigName(name) then
         return false, "Selecione uma configuração válida."
@@ -822,7 +787,6 @@ function Library:LoadConfig(name)
     end
     return self:LoadConfigData(data)
 end
-
 function Library:DeleteConfig(name)
     if not validConfigName(name) then
         return false, "Selecione uma configuração válida."
@@ -847,9 +811,7 @@ function Library:DeleteConfig(name)
     end
     return true, "Configuração deletada."
 end
-
 -- Janela
-
 -- Maior tamanho (sem escala) que cabe na tela atual.
 function Library:_fit(width, height)
     local screen = self:_viewport()
@@ -858,7 +820,6 @@ function Library:_fit(width, height)
     return math.min(width, math.max(1, maxWidth / self._scale)),
         math.min(height, math.max(1, maxHeight / self._scale))
 end
-
 function Library:_layout()
     if not self.Main or not self.Body then
         return
@@ -877,7 +838,6 @@ function Library:_layout()
     self.Content.Position = UDim2.fromOffset(sidebarWidth + 1, 0)
     self.Content.Size = UDim2.new(1, -(sidebarWidth + 1), 1, 0)
 end
-
 function Library:_applyBounds(animated)
     if self._destroyed or not self.Main then
         return
@@ -906,7 +866,6 @@ function Library:_applyBounds(animated)
     end
     self:_layout()
 end
-
 function Library:_attachDrag(handle)
     local startPointer
     local startPosition
@@ -941,7 +900,6 @@ function Library:_attachDrag(handle)
         end
     )
 end
-
 function Library.new(config)
     config = config or {}
     local self = setmetatable({}, Library)
@@ -976,13 +934,11 @@ function Library.new(config)
     end
     self.BackgroundColor = self.Theme.Background
     self.AccentColor = self.Theme.Accent
-
     -- Somente toque (celular/tablet): alvos maiores.
     self._touch = Input.TouchEnabled and not Input.MouseEnabled
     self._rowHeight = self._touch and 44 or 40
     self._controlHeight = self._touch and 32 or 28
     self._titleButtonSize = self._touch and 34 or 28
-
     self.TopBarHeight = math.max(36, numberOr(config.TopBarHeight, 46))
     self.SidebarWidth = math.max(70, numberOr(config.SidebarWidth, 156))
     self.NotificationWidth = math.max(100, numberOr(config.NotificationWidth, self._touch and 250 or 290))
@@ -1018,10 +974,10 @@ function Library.new(config)
     self._notifications = {}
     self._cleanupCallbacks = {}
     self._controls = {}
+    self._interfaceControls = {}
     self._destroyed = false
     self._hidden = false
     self._minimized = false
-
     local screen = viewport()
     local size = config.Size or UDim2.fromOffset(620, 390)
     local minSize = config.MinimizedSize
@@ -1030,11 +986,9 @@ function Library.new(config)
     self._normalHeight = math.max(120, size.Y.Scale * screen.Y + size.Y.Offset)
     self._minWidth = math.max(110, minSize.X.Scale * screen.X + minSize.X.Offset)
     self._minHeight = math.max(36, minSize.Y.Scale * screen.Y + minSize.Y.Offset)
-
     self:_build(config)
     self:_buildDefaultSettingsTab()
     self:_startStatsUpdater()
-
     task.defer(function()
         if self._destroyed then
             return
@@ -1048,43 +1002,6 @@ function Library.new(config)
     end)
     return self
 end
-
--- Sombra em camadas: acompanha qualquer tamanho sem distorcer.
-function Library:_buildShadow()
-    local layers = {}
-    for index = 1, SHADOW_LAYERS do
-        local layer = make("Frame", {
-            Name = "Shadow" .. index,
-            BackgroundColor3 = BLACK,
-            BackgroundTransparency = 0.945,
-            BorderSizePixel = 0,
-            ZIndex = 1,
-            Parent = self.ScreenGui,
-        })
-        layers[index] = { Frame = layer, Corner = corner(layer, 12) }
-    end
-    self._syncShadow = function()
-        local position = self.Main.Position
-        local size = self.Main.Size
-        local scale = self._scale
-        for index, layer in ipairs(layers) do
-            local spread = index * 2 * scale
-            layer.Corner.CornerRadius = UDim.new(0, 12 * scale + spread)
-            layer.Frame.Position = UDim2.fromOffset(
-                position.X.Offset - spread,
-                position.Y.Offset - spread + 3 * scale
-            )
-            layer.Frame.Size = UDim2.fromOffset(
-                size.X.Offset * scale + spread * 2,
-                size.Y.Offset * scale + spread * 2
-            )
-        end
-    end
-    self._scope:Track(self.Main:GetPropertyChangedSignal("Position"):Connect(self._syncShadow))
-    self._scope:Track(self.Main:GetPropertyChangedSignal("Size"):Connect(self._syncShadow))
-    self._syncShadow()
-end
-
 function Library:_build(config)
     local screen = viewport()
     self.ScreenGui = make("ScreenGui", {
@@ -1098,7 +1015,6 @@ function Library:_build(config)
         self.ScreenGui.OnTopOfCoreBlur = true
     end)
     self.ScreenGui.Parent = guiParent()
-
     local width, height = self:_fit(self._normalWidth, self._normalHeight)
     local x, y
     if config.Position then
@@ -1109,7 +1025,6 @@ function Library:_build(config)
         x = (area.X - width) / 2
         y = (area.Y - height) / 2
     end
-
     self.Main = make("Frame", {
         Name = "Main",
         Size = UDim2.fromOffset(width, height),
@@ -1124,10 +1039,7 @@ function Library:_build(config)
     self:_bindTheme(self.Main, "BackgroundColor3", "Background")
     corner(self.Main, 12)
     self:_themeStroke(self.Main, "Border", config.StrokeThickness or 1)
-    self:_buildShadow()
-
     local buttonSize = self._titleButtonSize
-
     self.TitleBar = make("Frame", {
         Name = "TitleBar",
         Size = UDim2.new(1, 0, 0, self.TopBarHeight),
@@ -1183,7 +1095,6 @@ function Library:_build(config)
         self:_bindTheme(badge, "BackgroundColor3", "Version")
         self:_bindTheme(badge, "TextColor3", "Version")
     end
-
     local function titleButton(name, text, offset, textSize, hoverColor)
         local button = self:_text("TextButton", {
             Name = name,
@@ -1213,7 +1124,6 @@ function Library:_build(config)
         end
         return button
     end
-
     self.MinimizeButton = titleButton("Minimize", "−", -(buttonSize * 2 + 12), 18)
     self.CloseButton = titleButton("Close", "×", -(buttonSize + 8), 20, DANGER)
     self._scope:Track(self.MinimizeButton.MouseButton1Click:Connect(function()
@@ -1222,7 +1132,6 @@ function Library:_build(config)
     self._scope:Track(self.CloseButton.MouseButton1Click:Connect(function()
         self:_openCloseModal()
     end))
-
     self.Divider = make("Frame", {
         Size = UDim2.new(1, 0, 0, 1),
         Position = UDim2.fromOffset(0, self.TopBarHeight),
@@ -1230,7 +1139,6 @@ function Library:_build(config)
         Parent = self.Main,
     })
     self:_bindTheme(self.Divider, "BackgroundColor3", "Border")
-
     self.Body = make("Frame", {
         Name = "Body",
         Size = UDim2.new(1, 0, 1, -(self.TopBarHeight + 1)),
@@ -1273,7 +1181,6 @@ function Library:_build(config)
         ClipsDescendants = true,
         Parent = self.Body,
     })
-
     self.MinimizedBar = make("Frame", {
         Name = "MinimizedBar",
         Size = UDim2.fromScale(1, 1),
@@ -1316,7 +1223,6 @@ function Library:_build(config)
     self._scope:Track(self.ExpandButton.MouseButton1Click:Connect(function()
         self:Restore()
     end))
-
     if self.Draggable then
         self:_attachDrag(self.DragHandle)
         self:_attachDrag(self.MinimizedDragHandle)
@@ -1331,7 +1237,6 @@ function Library:_build(config)
             self:_resizeNotifications()
         end
     end))
-
     self:_buildNotifications()
     self.PopupLayer = make("Frame", {
         Name = "PopupLayer",
@@ -1341,7 +1246,6 @@ function Library:_build(config)
         Parent = self.ScreenGui,
     })
 end
-
 function Library:_closePopup()
     local popup = self._popup
     if not popup then
@@ -1352,7 +1256,6 @@ function Library:_closePopup()
         popup.Close()
     end
 end
-
 function Library:_setMinimized(minimized)
     self._minimized = minimized
     self.TitleBar.Visible = not minimized
@@ -1361,7 +1264,6 @@ function Library:_setMinimized(minimized)
     self.MinimizedBar.Visible = minimized
     self:_applyBounds(true)
 end
-
 function Library:Minimize()
     if self._destroyed or self._minimized then
         return
@@ -1369,14 +1271,12 @@ function Library:Minimize()
     self:_closePopup()
     self:_setMinimized(true)
 end
-
 function Library:Restore()
     if self._destroyed or not self._minimized then
         return
     end
     self:_setMinimized(false)
 end
-
 function Library:ToggleMinimize()
     if self._minimized then
         self:Restore()
@@ -1384,15 +1284,12 @@ function Library:ToggleMinimize()
         self:Minimize()
     end
 end
-
 function Library:_minimize()
     self:Minimize()
 end
-
 function Library:_restore()
     self:Restore()
 end
-
 function Library:Hide()
     if self._destroyed then
         return
@@ -1401,7 +1298,6 @@ function Library:Hide()
     self._hidden = true
     self.ScreenGui.Enabled = false
 end
-
 function Library:Show()
     if self._destroyed then
         return
@@ -1409,7 +1305,6 @@ function Library:Show()
     self._hidden = false
     self.ScreenGui.Enabled = true
 end
-
 function Library:ToggleVisibility()
     if self._hidden then
         self:Show()
@@ -1417,7 +1312,6 @@ function Library:ToggleVisibility()
         self:Hide()
     end
 end
-
 function Library:_openCloseModal()
     if self._destroyed or self._modal then
         return
@@ -1438,7 +1332,6 @@ function Library:_openCloseModal()
     corner(overlay, 12)
     self._modal = overlay
     self:_tween(overlay, { BackgroundTransparency = 0.4 }, 0.2)
-
     local card = make("Frame", {
         Size = UDim2.new(1, -24, 1, -24),
         Position = UDim2.fromScale(0.5, 0.5),
@@ -1452,7 +1345,6 @@ function Library:_openCloseModal()
     corner(card, 12)
     self:_themeStroke(card, "Border")
     make("UISizeConstraint", { MaxSize = Vector2.new(240, 204), Parent = card })
-
     local header = self:_text("TextLabel", {
         Size = UDim2.new(1, -28, 0, 40),
         Position = UDim2.fromOffset(14, 0),
@@ -1470,7 +1362,6 @@ function Library:_openCloseModal()
         Parent = card,
     })
     self:_bindTheme(line, "BackgroundColor3", "Border")
-
     local buttonHeight = self._controlHeight + 2
     local question = self:_text("TextLabel", {
         Size = UDim2.new(1, -32, 1, -(buttonHeight + 65)),
@@ -1482,7 +1373,6 @@ function Library:_openCloseModal()
     }, "Medium")
     self:_bindText(question, "Você realmente deseja fechar o script?")
     self:_bindTheme(question, "TextColor3", "Text")
-
     local function modalButton(text, position)
         local button = self:_text("TextButton", {
             Size = UDim2.new(0.5, -16, 0, buttonHeight),
@@ -1505,7 +1395,6 @@ function Library:_openCloseModal()
     self:_bindTheme(confirm, "BackgroundColor3", "Accent")
     confirm.TextColor3 = luminance(self.Theme.Accent) > 0.6 and DARK_TEXT or WHITE
     self:_hover(scope, confirm, confirm, "Accent", 0.15)
-
     scope:Track(cancel.MouseButton1Click:Connect(function()
         self._modal = nil
         scope:Destroy()
@@ -1515,9 +1404,7 @@ function Library:_openCloseModal()
         self:Destroy()
     end))
 end
-
 -- Notificações
-
 function Library:_buildNotifications()
     self.NotifContainer = make("Frame", {
         Name = "Notifications",
@@ -1527,23 +1414,23 @@ function Library:_buildNotifications()
     })
     self.NotifScale = make("UIScale", { Parent = self.NotifContainer })
     self.NotifLayout = listLayout(self.NotifContainer, 8)
-    padding(self.NotifContainer, 12, 12, 14, 14)
+    self.NotifPadding = padding(self.NotifContainer, 12, 12, 14, 14)
     self:SetNotificationPosition("Canto Superior Direito")
 end
-
 function Library:_resizeNotifications()
     if not self.NotifContainer then
         return
     end
     local position = self._notificationPosition
-    local right = position ~= "Canto Inferior Esquerdo" and 1 or 0
-    local bottom = position ~= "Canto Superior Direito" and 1 or 0
+    local right = position:find("Direito") and 1 or 0
+    local bottom = position:find("Inferior") and 1 or 0
     local width = math.min(self.NotificationWidth, math.max(1, self:_viewport().X / self._scale))
+    local top = position == "Canto Superior Esquerdo" and TOPBAR_SAFE_AREA / self._scale or 14
+    self.NotifPadding.PaddingTop = UDim.new(0, math.ceil(top))
     self.NotifContainer.AnchorPoint = Vector2.new(right, bottom)
     self.NotifContainer.Position = UDim2.fromScale(right, bottom)
     self.NotifContainer.Size = UDim2.new(0, width, 1 / self._scale, 0)
 end
-
 function Library:SetNotificationPosition(position)
     position = LEGACY_VALUES[position] or position
     if not contains(NOTIFICATION_OPTIONS, position) then
@@ -1551,17 +1438,16 @@ function Library:SetNotificationPosition(position)
     end
     self._notificationPosition = position
     self.NotifLayout.HorizontalAlignment =
-        position == "Canto Inferior Esquerdo"
+        position:find("Esquerdo")
         and Enum.HorizontalAlignment.Left
         or Enum.HorizontalAlignment.Right
     self.NotifLayout.VerticalAlignment =
-        position == "Canto Superior Direito"
+        position:find("Superior")
         and Enum.VerticalAlignment.Top
         or Enum.VerticalAlignment.Bottom
     self:_resizeNotifications()
     return true
 end
-
 function Library:Notify(config)
     if self._destroyed then
         return nil
@@ -1574,7 +1460,7 @@ function Library:Notify(config)
         end
     end
     local duration = math.max(0, numberOr(config.Duration, 3))
-    local side = self._notificationPosition == "Canto Inferior Esquerdo" and -1.2 or 1.2
+    local side = self._notificationPosition:find("Esquerdo") and -1.2 or 1.2
     self._notificationOrder = (self._notificationOrder or 0) + 1
     local holder = make("Frame", {
         Size = UDim2.new(1, 0, 0, 0),
@@ -1646,7 +1532,6 @@ function Library:Notify(config)
     end)
     return holder
 end
-
 function Library:_startStatsUpdater()
     local frames = 0
     local elapsed = 0
@@ -1671,9 +1556,7 @@ function Library:_startStatsUpdater()
         end
     end)
 end
-
 -- Abas e componentes
-
 function Library:_selectTab(tab)
     if self._destroyed or not tab or tab._destroyed then
         return
@@ -1690,7 +1573,6 @@ function Library:_selectTab(tab)
         end
     end
 end
-
 function Library:SelectTab(name)
     if name == "Settings" then
         name = SETTINGS_TAB
@@ -1702,7 +1584,6 @@ function Library:SelectTab(name)
     tab:Select()
     return true
 end
-
 function Library:_createSwitch(parent, position)
     local switch = make("Frame", {
         Size = UDim2.fromOffset(36, 20),
@@ -1726,7 +1607,6 @@ function Library:_createSwitch(parent, position)
         }, 0.2)
     end
 end
-
 function Library:_createHSVPanel(scope, parent, initialColor, callback, scroll)
     local color = initialColor
     local hue, saturation, value = color:ToHSV()
@@ -1802,7 +1682,6 @@ function Library:_createHSVPanel(scope, parent, initialColor, callback, scroll)
     end
     make("UIGradient", { Color = ColorSequence.new(keypoints), Parent = hueBar })
     local hueMarker = marker(hueBar, 16)
-
     local control = { Panel = panel }
     local function refresh()
         color = Color3.fromHSV(hue, saturation, value)
@@ -1848,7 +1727,6 @@ function Library:_createHSVPanel(scope, parent, initialColor, callback, scroll)
         updateHue(input)
         return true
     end, updateHue, release)
-
     function control:Get()
         return color
     end
@@ -1866,7 +1744,6 @@ function Library:_createHSVPanel(scope, parent, initialColor, callback, scroll)
     refresh()
     return control
 end
-
 function Library:_colorControl(scope, row, preview, hit, headerHeight, config, label, scroll)
     local initialColor = typeof(config.Default) == "Color3" and config.Default or WHITE
     local open = false
@@ -1925,11 +1802,8 @@ function Library:_colorControl(scope, row, preview, hit, headerHeight, config, l
     control:Set(initialColor, true)
     return control
 end
-
 -- Componentes (usados pelas abas e pela GroupBox 2)
-
 local Components = {}
-
 local function hitbox(parent, height)
     return make("TextButton", {
         Size = height and UDim2.new(1, 0, 0, height) or UDim2.fromScale(1, 1),
@@ -1939,12 +1813,10 @@ local function hitbox(parent, height)
         Parent = parent,
     })
 end
-
 function Components:_order()
     self._nextOrder += 1
     return self._nextOrder
 end
-
 function Components:_row(componentConfig, defaultName, rightWidth, customHeight)
     assert(not self._destroyed, "[Kingdom] Aba destruída.")
     componentConfig = componentConfig or {}
@@ -2003,7 +1875,6 @@ function Components:_row(componentConfig, defaultName, rightWidth, customHeight)
     end))
     return row, scope, height, titleLabel, descriptionLabel
 end
-
 function Components:CreateButton(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2033,7 +1904,6 @@ function Components:CreateButton(componentConfig)
     end))
     return row
 end
-
 local function buildToggle(container, componentConfig, onChange)
     local lib = container._library
     local row, scope = container:_row(componentConfig, "Toggle", 48)
@@ -2068,12 +1938,10 @@ local function buildToggle(container, componentConfig, onChange)
     lib:_registerControl(container, componentConfig, "Toggle", control)
     return control, row, scope
 end
-
 function Components:CreateToggle(componentConfig)
     local control = buildToggle(self, componentConfig or {})
     return control
 end
-
 local function createDropdown(container, componentConfig, multi)
     componentConfig = componentConfig or {}
     local lib = container._library
@@ -2201,6 +2069,7 @@ local function createDropdown(container, componentConfig, multi)
     end
     local function openPopup()
         lib:_closePopup()
+        safeCall("Dropdown OnOpen", componentConfig.OnOpen)
         if #options == 0 then
             return
         end
@@ -2422,15 +2291,12 @@ local function createDropdown(container, componentConfig, multi)
     lib:_registerControl(container, componentConfig, multi and "MultiDropdown" or "Dropdown", control)
     return control
 end
-
 function Components:CreateDropdown(componentConfig)
     return createDropdown(self, componentConfig, false)
 end
-
 function Components:CreateMultiDropdown(componentConfig)
     return createDropdown(self, componentConfig, true)
 end
-
 function Components:CreateInput(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2483,7 +2349,6 @@ function Components:CreateInput(componentConfig)
     lib:_registerControl(self, componentConfig, "Input", inputControl)
     return box
 end
-
 function Components:CreateSlider(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2601,7 +2466,6 @@ function Components:CreateSlider(componentConfig)
     lib:_registerControl(self, componentConfig, "Slider", control)
     return control
 end
-
 function Components:CreateBind(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2695,7 +2559,6 @@ function Components:CreateBind(componentConfig)
     lib:_registerControl(self, componentConfig, "Bind", control)
     return control
 end
-
 function Components:CreateDivider(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2736,7 +2599,6 @@ function Components:CreateDivider(componentConfig)
     update()
     return row
 end
-
 function Components:CreateColorpicker(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2758,7 +2620,6 @@ function Components:CreateColorpicker(componentConfig)
     return control
 end
 Components.CreateColorPicker = Components.CreateColorpicker
-
 function Components:CreateGroupbox(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2845,7 +2706,6 @@ function Components:CreateGroupbox(componentConfig)
     return control
 end
 Components.CreateGroupBox = Components.CreateGroupbox
-
 -- GroupBox 2: um toggle que revela outros componentes.
 function Components:CreateGroupbox2(componentConfig)
     componentConfig = componentConfig or {}
@@ -2890,7 +2750,6 @@ function Components:CreateGroupbox2(componentConfig)
         Parent = body,
     })
     listLayout(inner, 7)
-
     local function onChange(state)
         if not state and body.Visible then
             lib:_closePopup()
@@ -2904,13 +2763,11 @@ function Components:CreateGroupbox2(componentConfig)
     local toggle, header, scope = buildToggle(self, componentConfig, onChange)
     header.LayoutOrder = 1
     header.Parent = holder
-
     local function updateLine()
         line.Size = UDim2.fromOffset(2, math.max(0, inner.AbsoluteSize.Y / lib._scale))
     end
     scope:Track(inner:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLine))
     updateLine()
-
     local group = setmetatable({
         Name = self.Name .. "/" .. groupFlag,
         Instance = holder,
@@ -2940,7 +2797,6 @@ function Components:CreateGroupbox2(componentConfig)
     return group
 end
 Components.CreateGroupBox2 = Components.CreateGroupbox2
-
 function Library:CreateTab(config, isSettings)
     assert(not self._destroyed, "[Kingdom] Library destruída.")
     config = config or {}
@@ -2955,7 +2811,6 @@ function Library:CreateTab(config, isSettings)
         _destroyed = false,
         _nextOrder = 0,
     }, { __index = Components })
-
     local button = make("TextButton", {
         Name = "Tab_" .. name,
         Size = UDim2.new(1, 0, 0, self._touch and 36 or 32),
@@ -3004,7 +2859,6 @@ function Library:CreateTab(config, isSettings)
     local pageLayout = listLayout(page, 7)
     pageLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
     padding(page, 12, 12, 10, 12)
-
     tab._button = button
     tab._label = label
     tab._indicator = indicator
@@ -3012,7 +2866,6 @@ function Library:CreateTab(config, isSettings)
     tab._scroll = page
     self._tabs[name] = tab
     table.insert(self._tabOrder, tab)
-
     tab._scope:Track(button.MouseButton1Click:Connect(function()
         tab:Select()
     end))
@@ -3028,7 +2881,6 @@ function Library:CreateTab(config, isSettings)
             end
         end))
     end
-
     function tab:Select()
         self._library._startLocked = true
         self._library:_selectTab(self)
@@ -3064,7 +2916,6 @@ function Library:CreateTab(config, isSettings)
             end
         end
     end
-
     -- Aba inicial escolhida no loader; caso contrário, a primeira criada.
     if not isSettings and not self._startLocked then
         if name == self._startTab then
@@ -3076,7 +2927,6 @@ function Library:CreateTab(config, isSettings)
     end
     return tab
 end
-
 function Library:_buildDefaultSettingsTab()
     local settings = self:CreateTab({ Name = SETTINGS_TAB }, true)
     self._settingsTab = settings
@@ -3099,79 +2949,91 @@ function Library:_buildDefaultSettingsTab()
             self:Notify({ Title = "Discord", Description = message, Duration = 4 })
         end,
     })
-    settings:CreateDropdown({
+    local notifications = settings:CreateDropdown({
         Name = "Notificações",
         Options = NOTIFICATION_OPTIONS,
         Default = "Canto Superior Direito",
+        Save = false,
         Callback = function(position)
             self:SetNotificationPosition(position)
         end,
     })
-    settings:CreateDropdown({
+    local fonts = settings:CreateDropdown({
         Name = "Fontes",
         Options = FONT_NAMES,
         Default = self._fontFamily,
         Translate = false,
+        Save = false,
         Callback = function(name)
             self:SetFont(name)
         end,
     })
-    settings:CreateSlider({
+    local scale = settings:CreateSlider({
         Name = "Escala",
-        Flag = "InterfaceScale",
         Min = 50,
         Max = 125,
         Default = 100,
         Step = 5,
         Suffix = "%",
         CommitOnRelease = true,
+        Save = false,
         Callback = function(percent)
             self:SetScale(percent / 100)
         end,
     })
-    settings:CreateBind({
+    local toggleKey = settings:CreateBind({
         Name = "Mostrar/Ocultar",
         Description = "Atalho para computadores.",
         Default = Enum.KeyCode.RightShift,
         IgnoreProcessed = true,
+        Save = false,
         Callback = function()
             self:ToggleVisibility()
         end,
     })
     settings:CreateDivider({ Name = "Interface" })
-    settings:CreateDropdown({
+    local language = settings:CreateDropdown({
         Name = "Linguagem",
-        Flag = "InterfaceLanguage",
         Options = LANGUAGE_OPTIONS,
         Default = self._languageChoice,
+        Save = false,
         Callback = function(choice)
             self:SetLanguage(choice)
         end,
     })
-    settings:CreateColorpicker({
+    local textColor = settings:CreateColorpicker({
         Name = "Cor dos Textos",
-        Flag = "InterfaceText",
         Default = self.Theme.Text,
+        Save = false,
         Callback = function(color)
             self:SetThemeColor("Text", color)
         end,
     })
-    settings:CreateColorpicker({
+    local accentColor = settings:CreateColorpicker({
         Name = "Cor Principal",
-        Flag = "InterfaceAccent",
         Default = self.Theme.Accent,
+        Save = false,
         Callback = function(color)
             self:SetThemeColor("Accent", color)
         end,
     })
-    settings:CreateColorpicker({
+    local backgroundColor = settings:CreateColorpicker({
         Name = "Cor de Background",
-        Flag = "InterfaceBackground",
         Default = self.Theme.Background,
+        Save = false,
         Callback = function(color)
             self:SetThemeColor("Background", color)
         end,
     })
+    -- A ordem abaixo é a ordem em que são aplicadas ao carregar.
+    self:_registerInterface("Language", "Dropdown", "InterfaceLanguage", language)
+    self:_registerInterface("Font", "Dropdown", "Fontes", fonts)
+    self:_registerInterface("BackgroundColor", "Colorpicker", "InterfaceBackground", backgroundColor)
+    self:_registerInterface("TextColor", "Colorpicker", "InterfaceText", textColor)
+    self:_registerInterface("AccentColor", "Colorpicker", "InterfaceAccent", accentColor)
+    self:_registerInterface("Notifications", "Dropdown", "Notificações", notifications)
+    self:_registerInterface("Scale", "Slider", "InterfaceScale", scale)
+    self:_registerInterface("ToggleKey", "Bind", "Mostrar/Ocultar", toggleKey)
     settings:CreateDivider({ Name = "Save/Load" })
     local configName = settings:CreateInput({
         Name = "Nome da configuração",
@@ -3179,11 +3041,22 @@ function Library:_buildDefaultSettingsTab()
         Default = "",
         Save = false,
     })
-    local configList = settings:CreateDropdown({
+    local configList
+    local function refreshList(preferred)
+        configList:SetOptions(self:ListConfigs(), true)
+        if preferred then
+            configList:Set(preferred, true)
+        end
+    end
+    configList = settings:CreateDropdown({
         Name = "Lista de configurações",
         Options = {},
         Translate = false,
         Save = false,
+        -- A lista se atualiza sozinha ao ser aberta.
+        OnOpen = function()
+            refreshList(configList:Get())
+        end,
     })
     local function notifyResult(ok, message)
         self:Notify({
@@ -3191,14 +3064,6 @@ function Library:_buildDefaultSettingsTab()
             Description = message,
             Duration = 4,
         })
-    end
-    local function refreshList(preferred)
-        local names, err = self:ListConfigs()
-        configList:SetOptions(names, true)
-        if preferred and contains(names, preferred) then
-            configList:Set(preferred, true)
-        end
-        return err == nil, err
     end
     local function typedName()
         return configName.Text:match("^%s*(.-)%s*$")
@@ -3258,16 +3123,8 @@ function Library:_buildDefaultSettingsTab()
             end)
         end,
     })
-    settings:CreateButton({
-        Name = "Atualizar lista",
-        Callback = function()
-            local ok, err = refreshList(configList:Get())
-            notifyResult(ok, ok and "Lista atualizada." or err)
-        end,
-    })
     refreshList()
 end
-
 function Library:OnCleanup(callback)
     if type(callback) ~= "function" then
         return
@@ -3278,7 +3135,6 @@ function Library:OnCleanup(callback)
     end
     table.insert(self._cleanupCallbacks, callback)
 end
-
 function Library:Destroy()
     if self._destroyed then
         return
@@ -3301,6 +3157,7 @@ function Library:Destroy()
     table.clear(self._tabOrder)
     table.clear(self._notifications)
     table.clear(self._controls)
+    table.clear(self._interfaceControls)
     if self.ScreenGui then
         self.ScreenGui:Destroy()
         self.ScreenGui = nil
@@ -3312,9 +3169,7 @@ function Library:Destroy()
     self._modal = nil
     self._bindingControl = nil
 end
-
 Library.Icons = {
     Close = "rbxassetid://10747384394",
 }
-
 return Library
