@@ -73,8 +73,10 @@ local ENGLISH = {
     ["Canto Inferior Direito"] = "Bottom Right Corner",
     ["Canto Inferior Esquerdo"] = "Bottom Left Corner",
     ["Você realmente deseja fechar o script?"] = "Do you really want to close the script?",
+    ["Você realmente deseja deletar esta configuração?"] = "Do you really want to delete this config?",
     ["Cancelar"] = "Cancel",
     ["Fechar"] = "Close",
+    ["Deletar"] = "Delete",
     ["Notificação"] = "Notification",
     ["Configuração"] = "Configuration",
     ["Erro"] = "Error",
@@ -124,7 +126,45 @@ local SHORT_KEYS = {
     Return = "Enter",
     Backspace = "Bksp",
     CapsLock = "Caps",
+    MouseButton1 = "Mouse 1",
+    MouseButton2 = "Mouse 2",
+    MouseButton3 = "Mouse 3",
 }
+-- Botões do mouse aceitos nos Binds (esquerdo, direito e scroll).
+local MOUSE_BINDS = {
+    [Enum.UserInputType.MouseButton1] = true,
+    [Enum.UserInputType.MouseButton2] = true,
+    [Enum.UserInputType.MouseButton3] = true,
+}
+local function isBindable(key)
+    if typeof(key) ~= "EnumItem" then
+        return false
+    end
+    return key.EnumType == Enum.KeyCode or MOUSE_BINDS[key] == true
+end
+local function inputKey(input)
+    if input.UserInputType == Enum.UserInputType.Keyboard then
+        if input.KeyCode ~= Enum.KeyCode.Unknown then
+            return input.KeyCode
+        end
+        return nil
+    end
+    if MOUSE_BINDS[input.UserInputType] then
+        return input.UserInputType
+    end
+    return nil
+end
+local function insideGui(gui, point)
+    if not gui then
+        return false
+    end
+    local position = gui.AbsolutePosition
+    local size = gui.AbsoluteSize
+    return point.X >= position.X
+        and point.X <= position.X + size.X
+        and point.Y >= position.Y
+        and point.Y <= position.Y + size.Y
+end
 local function make(className, properties)
     local object = Instance.new(className)
     for property, value in pairs(properties or {}) do
@@ -293,6 +333,9 @@ local function encodeValue(value)
         if value.EnumType == Enum.KeyCode then
             return { __type = "KeyCode", Name = value.Name }
         end
+        if MOUSE_BINDS[value] then
+            return { __type = "Mouse", Name = value.Name }
+        end
         return nil
     end
     if valueType == "table" then
@@ -328,6 +371,12 @@ local function decodeValue(value)
     if value.__type == "KeyCode" then
         local ok, result = pcall(function()
             return Enum.KeyCode[value.Name]
+        end)
+        return ok and result or nil
+    end
+    if value.__type == "Mouse" then
+        local ok, result = pcall(function()
+            return Enum.UserInputType[value.Name]
         end)
         return ok and result or nil
     end
@@ -602,6 +651,21 @@ function Library:_viewport()
         end
     end
     return viewport()
+end
+-- Verdadeiro quando o ponteiro está sobre a janela ou um menu aberto.
+function Library:_isOverUI(point)
+    if self._hidden or not self.Main then
+        return false
+    end
+    if insideGui(self.Main, point) then
+        return true
+    end
+    for _, popup in ipairs(self.PopupLayer:GetChildren()) do
+        if insideGui(popup, point) then
+            return true
+        end
+    end
+    return false
 end
 -- Configurações salvas
 function Library:_registerControl(tab, config, kind, control)
@@ -1312,14 +1376,15 @@ function Library:ToggleVisibility()
         self:Hide()
     end
 end
-function Library:_openCloseModal()
+-- Janela de confirmação (fechar script e deletar configuração).
+function Library:_openConfirm(options)
     if self._destroyed or self._modal then
         return
     end
     self:_closePopup()
     local scope = self._scope:Child()
     local overlay = make("TextButton", {
-        Name = "CloseModal",
+        Name = "ConfirmModal",
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = BLACK,
         BackgroundTransparency = 1,
@@ -1369,9 +1434,16 @@ function Library:_openCloseModal()
         BackgroundTransparency = 1,
         TextSize = 12,
         TextWrapped = true,
+        TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = card,
     }, "Medium")
-    self:_bindText(question, "Você realmente deseja fechar o script?")
+    self:_localize(question, function()
+        local text = self:Translate(options.Message)
+        if options.Detail then
+            text = text .. "\n\"" .. options.Detail .. "\""
+        end
+        question.Text = text
+    end)
     self:_bindTheme(question, "TextColor3", "Text")
     local function modalButton(text, position)
         local button = self:_text("TextButton", {
@@ -1387,7 +1459,7 @@ function Library:_openCloseModal()
         return button
     end
     local cancel = modalButton("Cancelar", UDim2.new(0, 12, 1, -(buttonHeight + 12)))
-    local confirm = modalButton("Fechar", UDim2.new(0.5, 4, 1, -(buttonHeight + 12)))
+    local confirm = modalButton(options.ConfirmText, UDim2.new(0.5, 4, 1, -(buttonHeight + 12)))
     self:_bindTheme(cancel, "BackgroundColor3", "Component")
     self:_bindTheme(cancel, "TextColor3", "Text")
     self:_themeStroke(cancel, "Border")
@@ -1395,14 +1467,25 @@ function Library:_openCloseModal()
     self:_bindTheme(confirm, "BackgroundColor3", "Accent")
     confirm.TextColor3 = luminance(self.Theme.Accent) > 0.6 and DARK_TEXT or WHITE
     self:_hover(scope, confirm, confirm, "Accent", 0.15)
-    scope:Track(cancel.MouseButton1Click:Connect(function()
+    local function close()
         self._modal = nil
         scope:Destroy()
         overlay:Destroy()
-    end))
+    end
+    scope:Track(cancel.MouseButton1Click:Connect(close))
     scope:Track(confirm.MouseButton1Click:Connect(function()
-        self:Destroy()
+        close()
+        safeCall("Confirm", options.OnConfirm)
     end))
+end
+function Library:_openCloseModal()
+    self:_openConfirm({
+        Message = "Você realmente deseja fechar o script?",
+        ConfirmText = "Fechar",
+        OnConfirm = function()
+            self:Destroy()
+        end,
+    })
 end
 -- Notificações
 function Library:_buildNotifications()
@@ -2210,18 +2293,7 @@ local function createDropdown(container, componentConfig, multi)
                 return
             end
             local point = input.Position
-            local function inside(gui)
-                if not gui then
-                    return false
-                end
-                local position = gui.AbsolutePosition
-                local size = gui.AbsoluteSize
-                return point.X >= position.X
-                    and point.X <= position.X + size.X
-                    and point.Y >= position.Y
-                    and point.Y <= position.Y + size.Y
-            end
-            if not inside(field) and not inside(popupFrame) then
+            if not insideGui(field, point) and not insideGui(popupFrame, point) then
                 closePopup()
             end
         end))
@@ -2385,8 +2457,9 @@ function Components:CreateSlider(componentConfig)
         Parent = row,
     })
     local track = make("Frame", {
-        Size = UDim2.new(1, 0, 0, 4),
-        Position = UDim2.new(0, 0, 0.5, -2),
+        Size = UDim2.new(1, 0, 0, 6),
+        Position = UDim2.new(0, 0, 0.5, 0),
+        AnchorPoint = Vector2.new(0, 0.5),
         BorderSizePixel = 0,
         Parent = trackHit,
     })
@@ -2395,17 +2468,6 @@ function Components:CreateSlider(componentConfig)
     local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0, Parent = track })
     lib:_bindTheme(fill, "BackgroundColor3", "Accent")
     circle(fill)
-    local knobSize = lib._touch and 16 or 12
-    local knob = make("Frame", {
-        Size = UDim2.fromOffset(knobSize, knobSize),
-        Position = UDim2.fromScale(0, 0.5),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundColor3 = WHITE,
-        BorderSizePixel = 0,
-        Parent = track,
-    })
-    circle(knob)
-    lib:_themeStroke(knob, "Accent", 2)
     local value = minimum
     local suffix = tostring(componentConfig.Suffix or "")
     local function normalize(number)
@@ -2425,7 +2487,7 @@ function Components:CreateSlider(componentConfig)
         value = normalize(newValue)
         local relative = (value - minimum) / (maximum - minimum)
         fill.Size = UDim2.fromScale(relative, 1)
-        knob.Position = UDim2.fromScale(relative, 0.5)
+        fill.Visible = relative > 0
         updateLabel()
         row:SetAttribute("Value", value)
         if not silent then
@@ -2448,14 +2510,14 @@ function Components:CreateSlider(componentConfig)
         trackHit,
         function(input)
             lockScroll(scroll, true)
-            lib:_tween(knob, { Size = UDim2.fromOffset(knobSize + 3, knobSize + 3) })
+            lib:_tween(track, { Size = UDim2.new(1, 0, 0, 8) })
             update(input)
             return true
         end,
         update,
         function()
             lockScroll(scroll, false)
-            lib:_tween(knob, { Size = UDim2.fromOffset(knobSize, knobSize) })
+            lib:_tween(track, { Size = UDim2.new(1, 0, 0, 6) })
             if commitOnRelease then
                 safeCall("Slider", componentConfig.Callback, value)
             end
@@ -2472,6 +2534,7 @@ function Components:CreateBind(componentConfig)
     local row, scope = self:_row(componentConfig, "Bind", 62)
     local currentKey = componentConfig.Default
     local listening = false
+    local skipClick = false
     local bindButton = lib:_text("TextButton", {
         Size = UDim2.fromOffset(54, lib._controlHeight),
         Position = UDim2.new(1, -8, 0.5, 0),
@@ -2499,7 +2562,7 @@ function Components:CreateBind(componentConfig)
         return currentKey
     end
     function control:Set(key, silent)
-        if key ~= nil and (typeof(key) ~= "EnumItem" or key.EnumType ~= Enum.KeyCode) then
+        if key ~= nil and not isBindable(key) then
             return false
         end
         currentKey = key
@@ -2525,6 +2588,11 @@ function Components:CreateBind(componentConfig)
         end
     end))
     scope:Track(bindButton.MouseButton1Click:Connect(function()
+        -- Ignora o clique que acabou de ser capturado como Bind.
+        if skipClick then
+            skipClick = false
+            return
+        end
         if lib._bindingControl and lib._bindingControl ~= control then
             return
         end
@@ -2532,26 +2600,40 @@ function Components:CreateBind(componentConfig)
         setListening(not listening)
     end))
     scope:Track(Input.InputBegan:Connect(function(input, processed)
-        if input.UserInputType ~= Enum.UserInputType.Keyboard then
+        local pressed = inputKey(input)
+        if not pressed then
             return
         end
         if listening then
-            if input.KeyCode == Enum.KeyCode.Escape then
+            if pressed == Enum.KeyCode.Escape then
                 lib._bindingControl = nil
                 setListening(false)
-            elseif input.KeyCode ~= Enum.KeyCode.Unknown then
-                control:Set(input.KeyCode)
+            else
+                skipClick = pressed == Enum.UserInputType.MouseButton1
+                control:Set(pressed)
             end
             return
         end
         if lib._bindingControl or Input:GetFocusedTextBox() then
             return
         end
-        if processed and not componentConfig.IgnoreProcessed then
+        if MOUSE_BINDS[pressed] then
+            -- Cliques na interface nunca acionam Binds do mouse.
+            if processed or lib:_isOverUI(input.Position) then
+                return
+            end
+        elseif processed and not componentConfig.IgnoreProcessed then
             return
         end
-        if currentKey and input.KeyCode == currentKey then
+        if currentKey and pressed == currentKey then
             safeCall("Bind", componentConfig.Callback, currentKey)
+        end
+    end))
+    scope:Track(Input.InputEnded:Connect(function(input)
+        if skipClick and input.UserInputType == Enum.UserInputType.MouseButton1 then
+            task.defer(function()
+                skipClick = false
+            end)
         end
     end))
     control:Set(currentKey, true)
@@ -3115,11 +3197,18 @@ function Library:_buildDefaultSettingsTab()
         Name = "Deletar configuração",
         Callback = function()
             withChosen(function(name)
-                local ok, message = self:DeleteConfig(name)
-                if ok then
-                    refreshList()
-                end
-                notifyResult(ok, message)
+                self:_openConfirm({
+                    Message = "Você realmente deseja deletar esta configuração?",
+                    Detail = name,
+                    ConfirmText = "Deletar",
+                    OnConfirm = function()
+                        local ok, message = self:DeleteConfig(name)
+                        if ok then
+                            refreshList()
+                        end
+                        notifyResult(ok, message)
+                    end,
+                })
             end)
         end,
     })
