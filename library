@@ -1,5 +1,6 @@
 local Library = {}
 Library.__index = Library
+
 local Players = game:GetService("Players")
 local Input = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -8,8 +9,10 @@ local Stats = game:GetService("Stats")
 local HttpService = game:GetService("HttpService")
 local LocalizationService = game:GetService("LocalizationService")
 local GuiService = game:GetService("GuiService")
+
 local player = Players.LocalPlayer
 assert(player, "[Kingdom] Execute a library no cliente.")
+
 local DEFAULT_THEME = {
     Title = Color3.fromRGB(236, 236, 240),
     Text = Color3.fromRGB(236, 236, 240),
@@ -23,29 +26,34 @@ local DEFAULT_THEME = {
     Disabled = Color3.fromRGB(66, 66, 68),
     Version = Color3.fromRGB(214, 112, 158),
 }
+
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
 local LIGHT_TEXT = Color3.fromRGB(236, 236, 240)
 local DARK_TEXT = Color3.fromRGB(28, 28, 32)
-local DANGER = Color3.fromRGB(214, 72, 82)
 local DIVIDER_COLOR = Color3.fromRGB(194, 194, 194) -- #C2C2C2 (fixo)
 local COLOR_PANEL_EXTRA = 156
 local MAIN_RADIUS = 8 -- arredondamento da janela principal
 local TOPBAR_SAFE_AREA = 62 -- evita cobrir os botões do Roblox no canto superior esquerdo
 local SETTINGS_TAB = "Configurações"
+local AUTOLOAD_FILE = "autoload.txt"
+
 local LANGUAGE_OPTIONS = { "Português (Brasil)", "Inglês Americano", "Sistema" }
+
 local NOTIFICATION_OPTIONS = {
     "Canto Superior Direito",
     "Canto Superior Esquerdo",
     "Canto Inferior Direito",
     "Canto Inferior Esquerdo",
 }
+
 -- Mantém compatibilidade com configurações salvas anteriormente.
 local LEGACY_VALUES = {
     ["Superior Direito"] = "Canto Superior Direito",
     ["Inferior Direito"] = "Canto Inferior Direito",
     ["Inferior Esquerdo"] = "Canto Inferior Esquerdo",
 }
+
 local ENGLISH = {
     ["Configurações"] = "Settings",
     ["Geral"] = "General",
@@ -70,6 +78,9 @@ local ENGLISH = {
     ["Sobrescrever configuração"] = "Overwrite config",
     ["Deletar configuração"] = "Delete config",
     ["Nenhum"] = "None",
+    ["Remover"] = "Remove",
+    ["Auto Load definido."] = "Auto Load set.",
+    ["Auto Load removido."] = "Auto Load removed.",
     ["Canto Superior Direito"] = "Top Right Corner",
     ["Canto Superior Esquerdo"] = "Top Left Corner",
     ["Canto Inferior Direito"] = "Bottom Right Corner",
@@ -97,6 +108,7 @@ local ENGLISH = {
     ["Selecione uma configuração."] = "Select a configuration.",
     ["Configuração deletada."] = "Configuration deleted.",
 }
+
 local function family(regular, medium, bold)
     return {
         Regular = regular,
@@ -104,6 +116,7 @@ local function family(regular, medium, bold)
         Bold = bold or regular,
     }
 end
+
 local FONTS = {
     ["Gotham"] = family(Enum.Font.Gotham, Enum.Font.GothamMedium, Enum.Font.GothamBold),
     ["Arial"] = family(Enum.Font.Arial, Enum.Font.Arial, Enum.Font.ArialBold),
@@ -114,10 +127,12 @@ local FONTS = {
     ["Nunito"] = family(Enum.Font.Nunito),
     ["Roboto"] = family(Enum.Font.Roboto),
 }
+
 local FONT_NAMES = {
     "Gotham", "Arial", "Source Sans", "Ubuntu",
     "Code", "Jura", "Nunito", "Roboto",
 }
+
 local SHORT_KEYS = {
     RightControl = "RCtrl",
     LeftControl = "LCtrl",
@@ -134,18 +149,21 @@ local SHORT_KEYS = {
     MouseButton4 = "M4",
     MouseButton5 = "M5",
 }
+
 -- Botões principais do mouse (esquerdo, direito e scroll).
 local MOUSE_BINDS = {
     [Enum.UserInputType.MouseButton1] = true,
     [Enum.UserInputType.MouseButton2] = true,
     [Enum.UserInputType.MouseButton3] = true,
 }
+
 -- Botões laterais: o Roblox não garante um Enum, então são guardados como texto.
 -- Códigos virtuais do Windows: XButton e "Voltar/Avançar" (usado por alguns mouses).
 local SIDE_BUTTONS = {
     MouseButton4 = { 0x05, 0xA6 },
     MouseButton5 = { 0x06, 0xA7 },
 }
+
 -- Nomes que o ambiente pode usar para os botões laterais.
 local SIDE_NAMES = {
     MouseButton4 = "MouseButton4",
@@ -159,6 +177,7 @@ local SIDE_NAMES = {
     XButton1 = "MouseButton4",
     XButton2 = "MouseButton5",
 }
+
 -- KeyCodes de botões laterais que existirem nesta versão do Roblox.
 local NATIVE_SIDE_KEYS = { MouseButton4 = {}, MouseButton5 = {} }
 for _, item in ipairs(Enum.KeyCode:GetEnumItems()) do
@@ -167,6 +186,7 @@ for _, item in ipairs(Enum.KeyCode:GetEnumItems()) do
         table.insert(NATIVE_SIDE_KEYS[button], item)
     end
 end
+
 local KEY_ALIASES = {
     M1 = Enum.UserInputType.MouseButton1,
     M2 = Enum.UserInputType.MouseButton2,
@@ -178,12 +198,14 @@ local KEY_ALIASES = {
     XButton1 = "MouseButton4",
     XButton2 = "MouseButton5",
 }
+
 local function normalizeKey(key)
     if type(key) == "string" then
         return KEY_ALIASES[key] or key
     end
     return key
 end
+
 local function isBindable(key)
     if type(key) == "string" then
         return SIDE_BUTTONS[key] ~= nil
@@ -193,9 +215,11 @@ local function isBindable(key)
     end
     return key.EnumType == Enum.KeyCode or MOUSE_BINDS[key] == true
 end
+
 local function sideButton(input)
     return SIDE_NAMES[input.UserInputType.Name] or SIDE_NAMES[input.KeyCode.Name]
 end
+
 local function inputKey(input)
     -- Os botões laterais são tratados separadamente.
     if sideButton(input) then
@@ -212,6 +236,7 @@ local function inputKey(input)
     end
     return nil
 end
+
 local function insideGui(gui, point)
     if not gui then
         return false
@@ -223,6 +248,7 @@ local function insideGui(gui, point)
         and point.Y >= position.Y
         and point.Y <= position.Y + size.Y
 end
+
 local function make(className, properties)
     local object = Instance.new(className)
     for property, value in pairs(properties or {}) do
@@ -230,12 +256,15 @@ local function make(className, properties)
     end
     return object
 end
+
 local function corner(parent, radius)
     return make("UICorner", { CornerRadius = UDim.new(0, radius or 8), Parent = parent })
 end
+
 local function circle(parent)
     return make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = parent })
 end
+
 local function padding(parent, left, right, top, bottom)
     return make("UIPadding", {
         PaddingLeft = UDim.new(0, left or 0),
@@ -245,6 +274,7 @@ local function padding(parent, left, right, top, bottom)
         Parent = parent,
     })
 end
+
 local function listLayout(parent, gap)
     return make("UIListLayout", {
         FillDirection = Enum.FillDirection.Vertical,
@@ -253,6 +283,7 @@ local function listLayout(parent, gap)
         Parent = parent,
     })
 end
+
 local function safeCall(name, callback, ...)
     if type(callback) ~= "function" then
         return
@@ -262,6 +293,7 @@ local function safeCall(name, callback, ...)
         warn(("[Kingdom] %s: %s"):format(name, tostring(err)))
     end
 end
+
 local function numberOr(value, fallback)
     if type(value) ~= "number"
         or value ~= value
@@ -271,6 +303,7 @@ local function numberOr(value, fallback)
     end
     return value
 end
+
 local function copyArray(source)
     local result = {}
     if type(source) == "table" then
@@ -280,24 +313,29 @@ local function copyArray(source)
     end
     return result
 end
+
 local function contains(array, value)
     return table.find(array, value) ~= nil
 end
+
 local function luminance(color)
     return color.R * 0.299 + color.G * 0.587 + color.B * 0.114
 end
+
 local function readable(color, background)
     if math.abs(luminance(color) - luminance(background)) >= 0.25 then
         return color
     end
     return luminance(background) > 0.5 and DARK_TEXT or LIGHT_TEXT
 end
+
 local function keyName(key)
     if type(key) == "string" then
         return key
     end
     return key.Name
 end
+
 local function shortKey(key)
     if not key then
         return "Nenhum"
@@ -305,6 +343,7 @@ local function shortKey(key)
     local name = keyName(key)
     return SHORT_KEYS[name] or name
 end
+
 local function viewport()
     local camera = workspace.CurrentCamera
     if camera then
@@ -315,6 +354,7 @@ local function viewport()
     end
     return Vector2.new(800, 600)
 end
+
 local function guiParent()
     if type(gethui) == "function" then
         local ok, result = pcall(gethui)
@@ -334,6 +374,7 @@ local function guiParent()
     end
     return player:WaitForChild("PlayerGui")
 end
+
 local function systemLanguage()
     local ok, locale = pcall(function()
         return LocalizationService.RobloxLocaleId
@@ -343,6 +384,7 @@ local function systemLanguage()
     end
     return "en"
 end
+
 local function newScope(parent)
     local scope = {
         Parent = parent,
@@ -350,6 +392,7 @@ local function newScope(parent)
         Children = {},
         Destroyed = false,
     }
+
     function scope:Track(connection)
         if self.Destroyed then
             connection:Disconnect()
@@ -358,6 +401,7 @@ local function newScope(parent)
         end
         return connection
     end
+
     function scope:Child()
         local child = newScope(self)
         if self.Destroyed then
@@ -367,6 +411,7 @@ local function newScope(parent)
         end
         return child
     end
+
     function scope:Destroy()
         if self.Destroyed then
             return
@@ -387,8 +432,10 @@ local function newScope(parent)
             self.Parent = nil
         end
     end
+
     return scope
 end
+
 local function encodeValue(value)
     local valueType = typeof(value)
     if valueType == "Color3" then
@@ -417,6 +464,7 @@ local function encodeValue(value)
     end
     return nil
 end
+
 local function decodeValue(value)
     if type(value) ~= "table" then
         return value
@@ -451,18 +499,21 @@ local function decodeValue(value)
     end
     return result
 end
+
 local function validConfigName(name)
     return type(name) == "string"
         and #name >= 1
         and #name <= 48
         and name:match("^[%w_%- ]+$") ~= nil
 end
+
 -- Trava a rolagem enquanto o usuário arrasta um controle (essencial no celular).
 local function lockScroll(scroll, locked)
     if scroll and scroll.Parent then
         scroll.ScrollingEnabled = not locked
     end
 end
+
 -- Idioma
 function Library:Translate(text)
     if self._language == "en" then
@@ -470,6 +521,7 @@ function Library:Translate(text)
     end
     return text
 end
+
 function Library:_localize(object, update)
     local list = self._localizers[object]
     if not list then
@@ -482,11 +534,13 @@ function Library:_localize(object, update)
     table.insert(list, update)
     update()
 end
+
 function Library:_bindText(object, source, property)
     self:_localize(object, function()
         object[property or "Text"] = self:Translate(source)
     end)
 end
+
 function Library:_refreshLanguage()
     for _, list in pairs(self._localizers) do
         for _, update in ipairs(list) do
@@ -494,6 +548,7 @@ function Library:_refreshLanguage()
         end
     end
 end
+
 function Library:SetLanguage(choice)
     if not contains(LANGUAGE_OPTIONS, choice) then
         return false
@@ -510,6 +565,7 @@ function Library:SetLanguage(choice)
     self:_refreshLanguage()
     return true
 end
+
 function Library:AddTranslations(translations)
     if type(translations) ~= "table" then
         return false
@@ -520,11 +576,13 @@ function Library:AddTranslations(translations)
     self:_refreshLanguage()
     return true
 end
+
 -- Fonte e tema
 function Library:_font(style)
     local fonts = FONTS[self._fontFamily] or FONTS.Gotham
     return fonts[style] or fonts.Regular
 end
+
 function Library:_text(className, properties, style)
     style = style or "Regular"
     properties = properties or {}
@@ -533,6 +591,7 @@ function Library:_text(className, properties, style)
     object:SetAttribute("_KingdomFontStyle", style)
     return object
 end
+
 function Library:_bindTheme(object, property, key)
     local bindings = self._themeBindings[object]
     if not bindings then
@@ -546,6 +605,7 @@ function Library:_bindTheme(object, property, key)
     object[property] = self.Theme[key]
     return object
 end
+
 function Library:_themeStroke(parent, key, thickness)
     local line = make("UIStroke", {
         Thickness = thickness or 1,
@@ -555,6 +615,7 @@ function Library:_themeStroke(parent, key, thickness)
     self:_bindTheme(line, "Color", key or "Border")
     return line
 end
+
 function Library:_setColor(key, color)
     self.Theme[key] = color
     for object, bindings in pairs(self._themeBindings) do
@@ -565,6 +626,7 @@ function Library:_setColor(key, color)
         end
     end
 end
+
 function Library:SetThemeColor(key, color)
     local aliases = {
         TextColor = "Text",
@@ -605,9 +667,11 @@ function Library:SetThemeColor(key, color)
     end
     return true
 end
+
 function Library:GetThemeColor(key)
     return self.Theme[key]
 end
+
 function Library:_tween(object, properties, duration, style)
     if self._destroyed or not object or not object.Parent then
         return nil
@@ -620,9 +684,11 @@ function Library:_tween(object, properties, duration, style)
     tween:Play()
     return tween
 end
+
 function Library:Tween(object, properties, duration)
     return self:_tween(object, properties, duration)
 end
+
 function Library:_hover(scope, hit, target, key, amount)
     if self._touch then
         return
@@ -636,6 +702,7 @@ function Library:_hover(scope, hit, target, key, amount)
         self:_tween(target, { BackgroundColor3 = self.Theme[key] })
     end))
 end
+
 function Library:SetFont(name)
     if not FONTS[name] then
         warn("[Kingdom] Fonte desconhecida: " .. tostring(name))
@@ -651,6 +718,7 @@ function Library:SetFont(name)
     end
     return true
 end
+
 function Library:SetScale(scale)
     scale = math.clamp(numberOr(scale, 1), 0.5, 1.25)
     if self._destroyed or not self.Main then
@@ -672,6 +740,7 @@ function Library:SetScale(scale)
     self:_resizeNotifications()
     return true
 end
+
 function Library:_pointerDrag(scope, target, onStart, onMove, onEnd)
     local activeInput
     local function matches(input, mouseType)
@@ -708,10 +777,12 @@ function Library:_pointerDrag(scope, target, onStart, onMove, onEnd)
         end
     end))
 end
+
 -- Botões laterais do mouse (M4 e M5).
 function Library:_startMouseWatcher()
     local lastPress = {}
     local held = {}
+
     local function emit(button)
         local now = os.clock()
         -- Evita disparo duplo quando dois métodos detectam o mesmo clique.
@@ -732,6 +803,7 @@ function Library:_startMouseWatcher()
             listener(button)
         end
     end
+
     local function isDown(button)
         -- KeyCodes nativos, quando existirem.
         for _, keyCode in ipairs(NATIVE_SIDE_KEYS[button]) do
@@ -751,6 +823,7 @@ function Library:_startMouseWatcher()
         end
         return false
     end
+
     -- 1) Eventos nativos.
     self._scope:Track(Input.InputBegan:Connect(function(input)
         local button = sideButton(input)
@@ -758,6 +831,7 @@ function Library:_startMouseWatcher()
             emit(button)
         end
     end))
+
     -- 2) Leitura contínua.
     self._scope:Track(RunService.Heartbeat:Connect(function()
         local focused = true
@@ -774,6 +848,7 @@ function Library:_startMouseWatcher()
         end
     end))
 end
+
 function Library:_viewport()
     if self.ScreenGui then
         local size = self.ScreenGui.AbsoluteSize
@@ -783,6 +858,7 @@ function Library:_viewport()
     end
     return viewport()
 end
+
 -- Verdadeiro quando o ponteiro está sobre a janela ou um menu aberto.
 function Library:_isOverUI(point)
     if self._hidden or not self.Main then
@@ -798,6 +874,7 @@ function Library:_isOverUI(point)
     end
     return false
 end
+
 -- Configurações salvas
 function Library:_registerControl(tab, config, kind, control)
     config = config or {}
@@ -821,8 +898,18 @@ function Library:_registerControl(tab, config, kind, control)
             end
         end)
     end
+    -- Controles criados depois do Auto Load também recebem o valor salvo.
+    local autoData = self._autoData
+    if autoData and autoData.Values[id] ~= nil then
+        task.defer(function()
+            if not self._destroyed and self._controls[id] == entry then
+                self:_applySaved(id, control, autoData.Values[id])
+            end
+        end)
+    end
     return id
 end
+
 -- Configurações da interface: salvas em um bloco próprio do arquivo.
 function Library:_registerInterface(key, kind, rawId, control)
     table.insert(self._interfaceControls, {
@@ -831,6 +918,7 @@ function Library:_registerInterface(key, kind, rawId, control)
         Control = control,
     })
 end
+
 function Library:_applySaved(id, control, encoded)
     if encoded == nil or not control or type(control.Set) ~= "function" then
         return
@@ -846,6 +934,7 @@ function Library:_applySaved(id, control, encoded)
         warn("[Kingdom] Erro ao carregar " .. id .. ": " .. tostring(err))
     end
 end
+
 function Library:GetConfig()
     local result = { Version = 2, Interface = {}, Values = {} }
     local function read(control)
@@ -868,6 +957,7 @@ function Library:GetConfig()
     end
     return result
 end
+
 function Library:LoadConfigData(data)
     if type(data) ~= "table" or type(data.Values) ~= "table" then
         return false, "Configuração inválida."
@@ -888,6 +978,7 @@ function Library:LoadConfigData(data)
     end
     return true, "Configuração carregada."
 end
+
 function Library:_ensureConfigFolder()
     local available = type(writefile) == "function"
         and type(readfile) == "function"
@@ -909,9 +1000,11 @@ function Library:_ensureConfigFolder()
     end
     return true
 end
+
 function Library:_configPath(name)
     return self.ConfigFolder .. "/" .. name .. ".json"
 end
+
 function Library:ListConfigs()
     local ok, err = self:_ensureConfigFolder()
     if not ok then
@@ -934,6 +1027,7 @@ function Library:ListConfigs()
     end)
     return names
 end
+
 function Library:SaveConfig(name, overwrite)
     if not validConfigName(name) then
         return false, "Use letras, números, espaços, _ ou -."
@@ -959,13 +1053,14 @@ function Library:SaveConfig(name, overwrite)
     end
     return success, message
 end
-function Library:LoadConfig(name)
+
+function Library:_readConfig(name)
     if not validConfigName(name) then
-        return false, "Selecione uma configuração válida."
+        return nil, "Selecione uma configuração válida."
     end
     local ready, err = self:_ensureConfigFolder()
     if not ready then
-        return false, err
+        return nil, err
     end
     local path = self:_configPath(name)
     local ok, data = pcall(function()
@@ -975,13 +1070,24 @@ function Library:LoadConfig(name)
         return HttpService:JSONDecode(readfile(path))
     end)
     if not ok then
-        return false, "Falha ao acessar o arquivo."
+        return nil, "Falha ao acessar o arquivo."
     end
     if data == nil then
-        return false, "A configuração não existe."
+        return nil, "A configuração não existe."
     end
+    return data
+end
+
+function Library:LoadConfig(name)
+    local data, err = self:_readConfig(name)
+    if data == nil then
+        return false, err
+    end
+    -- Um carregamento manual substitui o Auto Load nesta sessão.
+    self._autoData = nil
     return self:LoadConfigData(data)
 end
+
 function Library:DeleteConfig(name)
     if not validConfigName(name) then
         return false, "Selecione uma configuração válida."
@@ -990,6 +1096,7 @@ function Library:DeleteConfig(name)
     if not ready then
         return false, err
     end
+    local wasAutoLoad = self:GetAutoLoad() == name
     local path = self:_configPath(name)
     local ok, existed = pcall(function()
         if not isfile(path) then
@@ -1004,8 +1111,100 @@ function Library:DeleteConfig(name)
     if not existed then
         return false, "A configuração não existe."
     end
+    if wasAutoLoad then
+        self:ClearAutoLoad()
+    end
     return true, "Configuração deletada."
 end
+
+-- Auto Load
+function Library:_autoLoadPath()
+    return self.ConfigFolder .. "/" .. AUTOLOAD_FILE
+end
+
+function Library:GetAutoLoad()
+    if not self:_ensureConfigFolder() then
+        return nil
+    end
+    local ok, result = pcall(function()
+        local path = self:_autoLoadPath()
+        if not isfile(path) then
+            return nil
+        end
+        local name = readfile(path)
+        if validConfigName(name) and isfile(self:_configPath(name)) then
+            return name
+        end
+        return nil
+    end)
+    if ok then
+        return result
+    end
+    return nil
+end
+
+function Library:SetAutoLoad(name)
+    if not validConfigName(name) then
+        return false, "Selecione uma configuração válida."
+    end
+    local ready, err = self:_ensureConfigFolder()
+    if not ready then
+        return false, err
+    end
+    local ok, exists = pcall(function()
+        if not isfile(self:_configPath(name)) then
+            return false
+        end
+        writefile(self:_autoLoadPath(), name)
+        return true
+    end)
+    if not ok then
+        return false, "Falha ao acessar o arquivo."
+    end
+    if not exists then
+        return false, "A configuração não existe."
+    end
+    return true, "Auto Load definido."
+end
+
+function Library:ClearAutoLoad()
+    local ready, err = self:_ensureConfigFolder()
+    if not ready then
+        return false, err
+    end
+    local ok = pcall(function()
+        local path = self:_autoLoadPath()
+        if isfile(path) then
+            delfile(path)
+        end
+    end)
+    if not ok then
+        return false, "Falha ao acessar o arquivo."
+    end
+    self._autoData = nil
+    return true, "Auto Load removido."
+end
+
+function Library:_runAutoLoad()
+    local name = self:GetAutoLoad()
+    if not name then
+        return
+    end
+    local data, message = self:_readConfig(name)
+    local ok = false
+    if type(data) == "table" and type(data.Values) == "table" then
+        self._autoData = data
+        ok, message = self:LoadConfigData(data)
+    elseif data ~= nil then
+        message = "Configuração inválida."
+    end
+    self:Notify({
+        Title = ok and "Auto Load" or "Erro",
+        Description = message,
+        Duration = 4,
+    })
+end
+
 -- Janela
 -- Maior tamanho (sem escala) que cabe na tela atual.
 function Library:_fit(width, height)
@@ -1015,6 +1214,7 @@ function Library:_fit(width, height)
     return math.min(width, math.max(1, maxWidth / self._scale)),
         math.min(height, math.max(1, maxHeight / self._scale))
 end
+
 function Library:_layout()
     if not self.Main or not self.Body then
         return
@@ -1033,6 +1233,7 @@ function Library:_layout()
     self.Content.Position = UDim2.fromOffset(sidebarWidth + 1, 0)
     self.Content.Size = UDim2.new(1, -(sidebarWidth + 1), 1, 0)
 end
+
 function Library:_applyBounds(animated)
     if self._destroyed or not self.Main then
         return
@@ -1061,6 +1262,7 @@ function Library:_applyBounds(animated)
     end
     self:_layout()
 end
+
 function Library:_attachDrag(handle)
     local startPointer
     local startPosition
@@ -1095,6 +1297,7 @@ function Library:_attachDrag(handle)
         end
     )
 end
+
 function Library.new(config)
     config = config or {}
     local self = setmetatable({}, Library)
@@ -1186,6 +1389,7 @@ function Library.new(config)
     self:_startMouseWatcher()
     self:_buildDefaultSettingsTab()
     self:_startStatsUpdater()
+    -- Roda depois que o Loader termina de criar os componentes.
     task.defer(function()
         if self._destroyed then
             return
@@ -1196,9 +1400,11 @@ function Library.new(config)
         elseif not self._activeTab and self._settingsTab then
             self:_selectTab(self._settingsTab)
         end
+        self:_runAutoLoad()
     end)
     return self
 end
+
 function Library:_build(config)
     local screen = viewport()
     self.ScreenGui = make("ScreenGui", {
@@ -1292,7 +1498,8 @@ function Library:_build(config)
         self:_bindTheme(badge, "BackgroundColor3", "Version")
         self:_bindTheme(badge, "TextColor3", "Version")
     end
-    local function titleButton(name, text, offset, textSize, hoverColor)
+    -- Sem fundo: ao passar o mouse, apenas o símbolo escurece.
+    local function titleButton(name, text, offset, textSize)
         local button = self:_text("TextButton", {
             Name = name,
             Size = UDim2.fromOffset(buttonSize, buttonSize),
@@ -1304,29 +1511,26 @@ function Library:_build(config)
             AutoButtonColor = false,
             Parent = self.TitleBar,
         }, "Medium")
-        corner(button, 7)
         self:_bindTheme(button, "TextColor3", "Muted")
-        if hoverColor then
-            button.BackgroundColor3 = hoverColor
-        else
-            self:_bindTheme(button, "BackgroundColor3", "Text")
-        end
         if not self._touch then
             self._scope:Track(button.MouseEnter:Connect(function()
-                self:_tween(button, { BackgroundTransparency = hoverColor and 0.75 or 0.92 })
+                self:_tween(button, { TextColor3 = self.Theme.Muted:Lerp(BLACK, 0.4) })
             end))
             self._scope:Track(button.MouseLeave:Connect(function()
-                self:_tween(button, { BackgroundTransparency = 1 })
+                self:_tween(button, { TextColor3 = self.Theme.Muted })
             end))
         end
         return button
     end
     self.MinimizeButton = titleButton("Minimize", "−", -(buttonSize * 2 + 12), 18)
-    self.CloseButton = titleButton("Close", "×", -(buttonSize + 8), 20, DANGER)
+    self.CloseButton = titleButton("Close", "×", -(buttonSize + 8), 20)
     self._scope:Track(self.MinimizeButton.MouseButton1Click:Connect(function()
+        -- O botão é ocultado, então o MouseLeave pode não disparar.
+        self.MinimizeButton.TextColor3 = self.Theme.Muted
         self:Minimize()
     end))
     self._scope:Track(self.CloseButton.MouseButton1Click:Connect(function()
+        self.CloseButton.TextColor3 = self.Theme.Muted
         self:_openCloseModal()
     end))
     self.Divider = make("Frame", {
@@ -1443,6 +1647,7 @@ function Library:_build(config)
         Parent = self.ScreenGui,
     })
 end
+
 function Library:_closePopup()
     local popup = self._popup
     if not popup then
@@ -1453,6 +1658,7 @@ function Library:_closePopup()
         popup.Close()
     end
 end
+
 function Library:_setMinimized(minimized)
     self._minimized = minimized
     self.TitleBar.Visible = not minimized
@@ -1461,6 +1667,7 @@ function Library:_setMinimized(minimized)
     self.MinimizedBar.Visible = minimized
     self:_applyBounds(true)
 end
+
 function Library:Minimize()
     if self._destroyed or self._minimized then
         return
@@ -1468,12 +1675,14 @@ function Library:Minimize()
     self:_closePopup()
     self:_setMinimized(true)
 end
+
 function Library:Restore()
     if self._destroyed or not self._minimized then
         return
     end
     self:_setMinimized(false)
 end
+
 function Library:ToggleMinimize()
     if self._minimized then
         self:Restore()
@@ -1481,12 +1690,15 @@ function Library:ToggleMinimize()
         self:Minimize()
     end
 end
+
 function Library:_minimize()
     self:Minimize()
 end
+
 function Library:_restore()
     self:Restore()
 end
+
 function Library:Hide()
     if self._destroyed then
         return
@@ -1495,6 +1707,7 @@ function Library:Hide()
     self._hidden = true
     self.ScreenGui.Enabled = false
 end
+
 function Library:Show()
     if self._destroyed then
         return
@@ -1502,6 +1715,7 @@ function Library:Show()
     self._hidden = false
     self.ScreenGui.Enabled = true
 end
+
 function Library:ToggleVisibility()
     if self._hidden then
         self:Show()
@@ -1509,6 +1723,7 @@ function Library:ToggleVisibility()
         self:Hide()
     end
 end
+
 -- Janela de confirmação (fechar script e deletar configuração).
 function Library:_openConfirm(options)
     if self._destroyed or self._modal then
@@ -1611,6 +1826,7 @@ function Library:_openConfirm(options)
         safeCall("Confirm", options.OnConfirm)
     end))
 end
+
 function Library:_openCloseModal()
     self:_openConfirm({
         Message = "Você realmente deseja fechar o script?",
@@ -1620,6 +1836,7 @@ function Library:_openCloseModal()
         end,
     })
 end
+
 -- Notificações
 function Library:_buildNotifications()
     self.NotifContainer = make("Frame", {
@@ -1633,6 +1850,7 @@ function Library:_buildNotifications()
     self.NotifPadding = padding(self.NotifContainer, 12, 12, 14, 14)
     self:SetNotificationPosition("Canto Superior Direito")
 end
+
 function Library:_resizeNotifications()
     if not self.NotifContainer then
         return
@@ -1647,6 +1865,7 @@ function Library:_resizeNotifications()
     self.NotifContainer.Position = UDim2.fromScale(right, bottom)
     self.NotifContainer.Size = UDim2.new(0, width, 1 / self._scale, 0)
 end
+
 function Library:SetNotificationPosition(position)
     position = LEGACY_VALUES[position] or position
     if not contains(NOTIFICATION_OPTIONS, position) then
@@ -1664,6 +1883,7 @@ function Library:SetNotificationPosition(position)
     self:_resizeNotifications()
     return true
 end
+
 function Library:Notify(config)
     if self._destroyed then
         return nil
@@ -1748,6 +1968,7 @@ function Library:Notify(config)
     end)
     return holder
 end
+
 function Library:_startStatsUpdater()
     local frames = 0
     local elapsed = 0
@@ -1772,6 +1993,7 @@ function Library:_startStatsUpdater()
         end
     end)
 end
+
 -- Abas e componentes
 function Library:_selectTab(tab)
     if self._destroyed or not tab or tab._destroyed then
@@ -1789,6 +2011,7 @@ function Library:_selectTab(tab)
         end
     end
 end
+
 function Library:SelectTab(name)
     if name == "Settings" then
         name = SETTINGS_TAB
@@ -1800,6 +2023,7 @@ function Library:SelectTab(name)
     tab:Select()
     return true
 end
+
 function Library:_createSwitch(parent, position)
     local switch = make("Frame", {
         Size = UDim2.fromOffset(36, 20),
@@ -1824,6 +2048,7 @@ function Library:_createSwitch(parent, position)
     end
     return set, switch
 end
+
 function Library:_createHSVPanel(scope, parent, initialColor, callback, scroll)
     local color = initialColor
     local hue, saturation, value = color:ToHSV()
@@ -1961,6 +2186,7 @@ function Library:_createHSVPanel(scope, parent, initialColor, callback, scroll)
     refresh()
     return control
 end
+
 function Library:_colorControl(scope, row, preview, hit, header, config, label, scroll)
     local initialColor = typeof(config.Default) == "Color3" and config.Default or WHITE
     local open = false
@@ -2023,8 +2249,10 @@ function Library:_colorControl(scope, row, preview, hit, header, config, label, 
     control:Set(initialColor, true)
     return control
 end
+
 -- Componentes (usados pelas abas e pela GroupBox 2)
 local Components = {}
+
 local function hitbox(parent, height)
     return make("TextButton", {
         Size = height and UDim2.new(1, 0, 0, height) or UDim2.fromScale(1, 1),
@@ -2034,10 +2262,12 @@ local function hitbox(parent, height)
         Parent = parent,
     })
 end
+
 function Components:_order()
     self._nextOrder += 1
     return self._nextOrder
 end
+
 function Components:_row(componentConfig, defaultName, rightWidth, customHeight)
     assert(not self._destroyed, "[Kingdom] Aba destruída.")
     componentConfig = componentConfig or {}
@@ -2117,6 +2347,7 @@ function Components:_row(componentConfig, defaultName, rightWidth, customHeight)
     end))
     return row, scope, header, titleLabel, descriptionLabel
 end
+
 function Components:CreateButton(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2146,6 +2377,54 @@ function Components:CreateButton(componentConfig)
     end))
     return row
 end
+
+-- Linha do Auto Load com o botão de remover (uso interno das Configurações).
+function Components:_createAutoLoad(onSet, onRemove)
+    local lib = self._library
+    local row, scope, _, titleLabel = self:_row({ Name = "Auto Load" }, "Auto Load", 80)
+    local current
+    local hit = hitbox(row)
+    local remove = lib:_text("TextButton", {
+        Name = "RemoveAutoLoad",
+        Size = UDim2.fromOffset(72, lib._controlHeight),
+        Position = UDim2.new(1, -8, 0.5, 0),
+        AnchorPoint = Vector2.new(1, 0.5),
+        BorderSizePixel = 0,
+        TextSize = 10,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        AutoButtonColor = false,
+        Visible = false,
+        ZIndex = 3,
+        Parent = row,
+    }, "Medium")
+    lib:_bindText(remove, "Remover")
+    lib:_bindTheme(remove, "BackgroundColor3", "Field")
+    lib:_bindTheme(remove, "TextColor3", "Text")
+    corner(remove, 7)
+    lib:_themeStroke(remove, "Border")
+    lib:_hover(scope, remove, remove, "Field", 0.08)
+    local function updateText()
+        titleLabel.Text = "Auto Load: " .. (current or lib:Translate("Nenhum"))
+    end
+    lib:_localize(titleLabel, updateText)
+    local control = { Instance = row }
+    function control:Refresh()
+        current = lib:GetAutoLoad()
+        remove.Visible = current ~= nil
+        updateText()
+    end
+    scope:Track(hit.MouseButton1Click:Connect(function()
+        row.BackgroundColor3 = lib.Theme.Component:Lerp(lib.Theme.Accent, 0.25)
+        lib:_tween(row, { BackgroundColor3 = lib.Theme.Component }, 0.35)
+        safeCall("Auto Load", onSet)
+    end))
+    scope:Track(remove.MouseButton1Click:Connect(function()
+        safeCall("Remover Auto Load", onRemove)
+    end))
+    control:Refresh()
+    return control
+end
+
 local function buildToggle(container, componentConfig, onChange)
     local lib = container._library
     local row, scope = container:_row(componentConfig, "Toggle", 48)
@@ -2180,10 +2459,12 @@ local function buildToggle(container, componentConfig, onChange)
     lib:_registerControl(container, componentConfig, "Toggle", control)
     return control, row, scope
 end
+
 function Components:CreateToggle(componentConfig)
     local control = buildToggle(self, componentConfig or {})
     return control
 end
+
 local function createDropdown(container, componentConfig, multi)
     componentConfig = componentConfig or {}
     local lib = container._library
@@ -2522,12 +2803,15 @@ local function createDropdown(container, componentConfig, multi)
     lib:_registerControl(container, componentConfig, multi and "MultiDropdown" or "Dropdown", control)
     return control
 end
+
 function Components:CreateDropdown(componentConfig)
     return createDropdown(self, componentConfig, false)
 end
+
 function Components:CreateMultiDropdown(componentConfig)
     return createDropdown(self, componentConfig, true)
 end
+
 function Components:CreateInput(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2580,6 +2864,7 @@ function Components:CreateInput(componentConfig)
     lib:_registerControl(self, componentConfig, "Input", inputControl)
     return box
 end
+
 function Components:CreateSlider(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2699,6 +2984,7 @@ function Components:CreateSlider(componentConfig)
     lib:_registerControl(self, componentConfig, "Slider", control)
     return control
 end
+
 function Components:CreateBind(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2827,6 +3113,7 @@ function Components:CreateBind(componentConfig)
     lib:_registerControl(self, componentConfig, "Bind", control)
     return control
 end
+
 function Components:CreateDivider(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2867,6 +3154,7 @@ function Components:CreateDivider(componentConfig)
     update()
     return row
 end
+
 function Components:CreateColorpicker(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2890,7 +3178,9 @@ function Components:CreateColorpicker(componentConfig)
     lib:_registerControl(self, componentConfig, "Colorpicker", control)
     return control
 end
+
 Components.CreateColorPicker = Components.CreateColorpicker
+
 function Components:CreateGroupbox(componentConfig)
     componentConfig = componentConfig or {}
     local lib = self._library
@@ -2979,7 +3269,9 @@ function Components:CreateGroupbox(componentConfig)
     end
     return control
 end
+
 Components.CreateGroupBox = Components.CreateGroupbox
+
 -- GroupBox 2: um toggle que revela outros componentes.
 function Components:CreateGroupbox2(componentConfig)
     componentConfig = componentConfig or {}
@@ -3070,7 +3362,9 @@ function Components:CreateGroupbox2(componentConfig)
     end
     return group
 end
+
 Components.CreateGroupBox2 = Components.CreateGroupbox2
+
 function Library:CreateTab(config, isSettings)
     assert(not self._destroyed, "[Kingdom] Library destruída.")
     config = config or {}
@@ -3201,6 +3495,7 @@ function Library:CreateTab(config, isSettings)
     end
     return tab
 end
+
 function Library:_buildDefaultSettingsTab()
     local settings = self:CreateTab({ Name = SETTINGS_TAB }, true)
     self._settingsTab = settings
@@ -3316,6 +3611,7 @@ function Library:_buildDefaultSettingsTab()
         Save = false,
     })
     local configList
+    local autoLoad
     local function refreshList(preferred)
         configList:SetOptions(self:ListConfigs(), true)
         if preferred then
@@ -3397,6 +3693,7 @@ function Library:_buildDefaultSettingsTab()
                         local ok, message = self:DeleteConfig(name)
                         if ok then
                             refreshList()
+                            autoLoad:Refresh()
                         end
                         notifyResult(ok, message)
                     end,
@@ -3404,8 +3701,26 @@ function Library:_buildDefaultSettingsTab()
             end)
         end,
     })
-    refreshList()
+    autoLoad = settings:_createAutoLoad(
+        function()
+            local name = configList:Get()
+            if not name then
+                notifyResult(false, "Selecione uma configuração.")
+                return
+            end
+            local ok, message = self:SetAutoLoad(name)
+            autoLoad:Refresh()
+            notifyResult(ok, message)
+        end,
+        function()
+            local ok, message = self:ClearAutoLoad()
+            autoLoad:Refresh()
+            notifyResult(ok, message)
+        end
+    )
+    refreshList(self:GetAutoLoad())
 end
+
 function Library:OnCleanup(callback)
     if type(callback) ~= "function" then
         return
@@ -3416,6 +3731,7 @@ function Library:OnCleanup(callback)
     end
     table.insert(self._cleanupCallbacks, callback)
 end
+
 function Library:Destroy()
     if self._destroyed then
         return
@@ -3450,8 +3766,11 @@ function Library:Destroy()
     self._settingsTab = nil
     self._modal = nil
     self._bindingControl = nil
+    self._autoData = nil
 end
+
 Library.Icons = {
     Close = "rbxassetid://10747384394",
 }
+
 return Library
